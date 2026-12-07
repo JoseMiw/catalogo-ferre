@@ -28,7 +28,7 @@ Reglas de trabajo (obligatorias):
 
 | Parte | Tecnología |
 |---|---|
-| Backend | Python 3.14 + FastAPI (versión fijada en `.python-version`) |
+| Backend | Python 3.14 + FastAPI |
 | Base de datos | PostgreSQL en Supabase, con `pgvector` y `pg_trgm` |
 | IA | Embeddings multilingües con `fastembed` (384 dimensiones), sin PyTorch |
 | Frontend | React + Tailwind, mobile-first (Node.js 24) |
