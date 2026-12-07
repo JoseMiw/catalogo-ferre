@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Datos reales del negocio — NUNCA se suben
+data/
+
+# Claves
+.env
+
+# Frontend
+node_modules/
+dist/
