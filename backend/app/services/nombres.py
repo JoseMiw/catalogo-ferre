@@ -1,0 +1,128 @@
+"""Nombre limpio para mostrar al cliente.
+
+A diferencia de texto_normalizado (que solo usa la búsqueda), este nombre se ve
+en pantalla: conserva tildes y ñ, usa mayúscula inicial y pone la marca al final.
+"""
+
+import re
+
+from app.services.normalizacion import (
+    PATRON_GUION_EN_MEDIDA,
+    expandir_terminos,
+    limpiar_basico,
+    patron_palabra_completa,
+)
+
+# Siglas técnicas que se escriben siempre en mayúsculas.
+SIGLAS_TECNICAS = {"pvc", "cpvc", "sap", "led", "thw", "awg", "hdpe", "uv"}
+
+# Palabras frecuentes en nombres de ferretería: sin tilde -> con tilde.
+# Una palabra que no esté aquí se muestra tal cual; para mejorar, se agrega.
+PALABRAS_CON_TILDE = {
+    "acrilica": "acrílica",
+    "acrilico": "acrílico",
+    "angulo": "ángulo",
+    "automatica": "automática",
+    "automatico": "automático",
+    "boton": "botón",
+    "camara": "cámara",
+    "carton": "cartón",
+    "conexion": "conexión",
+    "desague": "desagüe",
+    "diametro": "diámetro",
+    "economico": "económico",
+    "electrica": "eléctrica",
+    "electrico": "eléctrico",
+    "extension": "extensión",
+    "galon": "galón",
+    "instantaneo": "instantáneo",
+    "jardin": "jardín",
+    "lamina": "lámina",
+    "lampara": "lámpara",
+    "latex": "látex",
+    "liquido": "líquido",
+    "magnetico": "magnético",
+    "maquina": "máquina",
+    "marron": "marrón",
+    "metalica": "metálica",
+    "metalico": "metálico",
+    "metrica": "métrica",
+    "metrico": "métrico",
+    "numero": "número",
+    "plastica": "plástica",
+    "plastico": "plástico",
+    "presion": "presión",
+    "proteccion": "protección",
+    "rapida": "rápida",
+    "rapido": "rápido",
+    "reduccion": "reducción",
+    "tapon": "tapón",
+    "teflon": "teflón",
+    "union": "unión",
+    "valvula": "válvula",
+}
+
+# Comillas de pulgada después de un número: 3/4'' o 3/4” -> 3/4"
+PATRON_PULGADA = re.compile(r"(\d)\s*(?:''|\"|”|″)")
+
+
+def _quitar_palabras(texto: str, palabras: list[str]) -> str:
+    """Quita cada palabra de la lista (palabra completa, sin importar mayúsculas)."""
+    for palabra in palabras:
+        clave = limpiar_basico(palabra)
+        if clave:
+            patron = patron_palabra_completa(clave)
+            texto = re.sub(patron, " ", texto, flags=re.IGNORECASE)
+    return " ".join(texto.split())
+
+
+def _formatear_palabra(palabra: str) -> str:
+    """Escribe una palabra (ya en minúsculas) como debe verse."""
+    if palabra in SIGLAS_TECNICAS:
+        return palabra.upper()  # pvc -> PVC
+    if any(caracter.isdigit() for caracter in palabra):
+        return palabra.upper()  # 40mm -> 40MM, 750w -> 750W
+    return PALABRAS_CON_TILDE.get(palabra, palabra)  # galon -> galón
+
+
+def nombre_para_mostrar(
+    articulo: str,
+    *,
+    codigo: str = "",
+    marca: str | None = None,
+    abreviaturas: dict[str, str] | None = None,
+    palabras_a_quitar: list[str] | None = None,
+) -> str:
+    """Convierte el nombre del export en el nombre que ve el cliente.
+
+    "UNION   3/4'' MIXTA PAVCO PVC" -> 'Unión 3/4" mixta PVC Pavco'
+
+    codigo: el código del producto; si aparece dentro del nombre, se quita.
+    marca: la marca detectada; se quita de donde esté y se pone al final.
+    abreviaturas: solo abreviaturas (no sinónimos): el nombre no debe cambiar
+        "unión" por "empalme" ni al revés.
+    palabras_a_quitar: siglas y nombres de proveedor (vienen del .env).
+    """
+    # 1. Proveedor y código propio fuera (antes de cambiar mayúsculas).
+    quitar = [*(palabras_a_quitar or []), codigo]
+    texto = _quitar_palabras(articulo, quitar)
+
+    # 2. Pulgadas con una sola forma: 3/4'' -> 3/4"  y  1-1/2 -> 1 1/2.
+    texto = PATRON_PULGADA.sub(r'\1"', texto)
+    texto = PATRON_GUION_EN_MEDIDA.sub(r"\1 \2", texto)
+
+    # 3. Minúsculas (conservando tildes y ñ) y abreviaturas expandidas.
+    texto = texto.lower()
+    if abreviaturas:
+        texto = expandir_terminos(texto, abreviaturas)
+
+    # 4. La marca sale de su lugar; se agrega al final, escrita como en la tabla.
+    if marca:
+        texto = _quitar_palabras(texto, [marca])
+
+    # 5. Cada palabra con su forma correcta y mayúscula solo al inicio.
+    palabras = [_formatear_palabra(palabra) for palabra in texto.split()]
+    if marca:
+        palabras.append(marca)
+    nombre = " ".join(palabras)
+    return nombre[:1].upper() + nombre[1:]
