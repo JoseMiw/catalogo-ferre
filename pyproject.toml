@@ -4,6 +4,7 @@
 [tool.ruff]
 line-length = 88
 target-version = "py314"
+src = ["backend"]  # "app" es código nuestro, no una librería instalada
 
 [tool.ruff.lint]
 # E/F: errores de estilo y de código   I: imports ordenados
@@ -12,3 +13,4 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
+pythonpath = ["backend"]  # para poder escribir "from app.services... import ..."
