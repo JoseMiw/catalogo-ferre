@@ -145,8 +145,8 @@ CATALOGO: dict[str, list[Plantilla]] = {
     ],
     "ELECTRICIDAD": [
         ("CABLE THW {v} AWG X METRO {marca}", ["10", "12", "14"], ["INDECO", "CELSA"]),
-        ("INTERRUPTOR SIMPLE {marca}", SIN_VARIANTE, ["BTICINO", "PRETUL"]),
-        ("TOMACORRIENTE DOBLE {marca}", SIN_VARIANTE, ["BTICINO", "PRETUL"]),
+        ("INTERRUPTOR SIMPLE {marca}", SIN_VARIANTE, ["TICINO", "PRETUL"]),
+        ("TOMACORRIENTE DOBLE {marca}", SIN_VARIANTE, ["TICINO", "PRETUL"]),
         ("ENCHUFE {v} {marca}", ["2 PATAS", "3 PATAS"], ["PRETUL"]),
         ("EXTENSION ELECTRICA {v} {marca}", ["3M", "5M"], ["PRETUL", "TRUPER"]),
     ],
