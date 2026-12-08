@@ -103,13 +103,57 @@ def normalizar_medidas(texto: str) -> str:
     return PATRON_GUION_EN_MEDIDA.sub(r"\1 \2", texto)
 
 
-def normalizar_texto(texto: str) -> str:
+def _limpiar_basico(texto: str) -> str:
+    """Minúsculas, sin tildes y espacios simples."""
+    # split() corta por cualquier cantidad de espacios; join() los une con uno solo.
+    return " ".join(quitar_tildes(texto.lower()).split())
+
+
+def _patron_de_termino(termino: str) -> str:
+    """Patrón que encuentra el término solo como palabra completa.
+
+    (?<!\\w) = "antes no hay letra ni número", (?!\\w) = "después tampoco".
+    Si el término empieza o termina en un símbolo (como "p/"), ese lado no se
+    exige, para que "p/pvc" también se encuentre.
+    """
+    patron = re.escape(termino)  # escape: "/" o "." se toman literal, no como regex
+    if termino[0].isalnum():
+        patron = r"(?<!\w)" + patron
+    if termino[-1].isalnum():
+        patron += r"(?!\w)"
+    return patron
+
+
+def expandir_terminos(texto: str, diccionario: dict[str, str]) -> str:
+    """Cambia abreviaturas y sinónimos por su término canónico.
+
+    diccionario: {"torn": "tornillo", "empalme": "union", ...}, normalmente
+    cargado de la tabla sinonimo. Se reemplaza todo en una sola pasada, así que
+    los reemplazos no se encadenan.
+    """
+    if not diccionario:
+        return texto
+    # Claves y valores en la misma forma que el texto (minúsculas, sin tildes).
+    limpio = {_limpiar_basico(t): _limpiar_basico(c) for t, c in diccionario.items()}
+    # Los términos más largos primero: "llave de paso" se prueba antes que "llave".
+    terminos = sorted(limpio, key=len, reverse=True)
+    patron = "|".join(_patron_de_termino(termino) for termino in terminos)
+    # Se agregan espacios alrededor ("p/pvc" -> " para pvc") y luego se limpian.
+    texto = re.sub(patron, lambda c: f" {limpio[c.group(0)]} ", texto)
+    return " ".join(texto.split())
+
+
+def normalizar_texto(texto: str, diccionario: dict[str, str] | None = None) -> str:
     """Deja un texto listo para buscar: minúsculas, sin tildes, medidas
-    unificadas y espacios simples.
+    unificadas, espacios simples y, si se pasa un diccionario, abreviaturas y
+    sinónimos expandidos.
 
     "UNION   3/4'' MIXTA PAVCO" -> "union 3/4 mixta pavco"
+    "PEGAM P/ PVC 1/4 GL"      -> "pegamento para pvc 1/4 galon" (con diccionario)
     """
     texto = quitar_tildes(texto.lower())
     texto = normalizar_medidas(texto)
-    # split() corta por cualquier cantidad de espacios; join() los une con uno solo.
-    return " ".join(texto.split())
+    texto = " ".join(texto.split())
+    if diccionario:
+        texto = expandir_terminos(texto, diccionario)
+    return texto

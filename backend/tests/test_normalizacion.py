@@ -1,6 +1,26 @@
 import pytest
 
-from app.services.normalizacion import normalizar_texto, quitar_tildes
+from app.services.normalizacion import (
+    expandir_terminos,
+    normalizar_texto,
+    quitar_tildes,
+)
+
+# Como llegará de la tabla sinonimo. Mayúsculas y tildes a propósito:
+# la función debe limpiarlas igual que el texto.
+DICCIONARIO = {
+    "TORN": "tornillo",
+    "pint": "pintura",
+    "pegam": "pegamento",
+    "desatorad": "desatorador",
+    "gl": "galón",
+    "bsa": "bolsa",
+    "bco": "blanco",
+    "c/r": "con rosca",
+    "s/t": "sin tapa",
+    "p/": "para",
+    "empalme": "unión",
+}
 
 
 @pytest.mark.parametrize(
@@ -56,3 +76,43 @@ def test_normalizar_texto(entrada: str, esperado: str) -> None:
 def test_misma_medida_escrita_de_varias_formas_queda_igual() -> None:
     formas = ['tubo 3/4"', "tubo 3/4''", "tubo ¾", 'tubo 0.75"', "tubo tres cuartos"]
     assert {normalizar_texto(forma) for forma in formas} == {"tubo 3/4"}
+
+
+@pytest.mark.parametrize(
+    ("entrada", "esperado"),
+    [
+        # Abreviaturas del export.
+        ("TORN AUTORROSCANTE 8 X 1''", "tornillo autorroscante 8 x 1"),
+        ("PINT LATEX BCO GL CPP", "pintura latex blanco galon cpp"),
+        ("PEGAM P/ PVC 1/4 GL", "pegamento para pvc 1/4 galon"),
+        ("PEGAM P/PVC", "pegamento para pvc"),
+        ("ADAPTADOR PVC 1/2'' C/R", "adaptador pvc 1/2 con rosca"),
+        ("BALDE 12 LITROS S/T", "balde 12 litros sin tapa"),
+        ("DESATORAD DE JEBE", "desatorador de jebe"),
+        # Sinónimo de mostrador, junto con una medida en palabras.
+        ("empalme de tres cuartos", "union de 3/4"),
+        # Partes de otras palabras: no se tocan.
+        ("pintura latex", "pintura latex"),
+        ("tornillo drywall", "tornillo drywall"),
+        ("PINT ESMALTE GLOSS", "pintura esmalte gloss"),
+    ],
+)
+def test_normalizar_texto_con_diccionario(entrada: str, esperado: str) -> None:
+    assert normalizar_texto(entrada, DICCIONARIO) == esperado
+
+
+def test_sin_diccionario_no_expande() -> None:
+    assert normalizar_texto("TORN 1/2''") == "torn 1/2"
+    assert expandir_terminos("torn", {}) == "torn"
+
+
+def test_terminos_largos_tienen_prioridad() -> None:
+    diccionario = {"llave": "herramienta", "llave de paso": "valvula"}
+    assert expandir_terminos("llave de paso 1/2", diccionario) == "valvula 1/2"
+    assert expandir_terminos("llave francesa", diccionario) == "herramienta francesa"
+
+
+def test_reemplazos_no_se_encadenan() -> None:
+    # "empalme" pasa a "union", y ese "union" no vuelve a cambiar a "junta".
+    diccionario = {"empalme": "union", "union": "junta"}
+    assert expandir_terminos("empalme", diccionario) == "union"
