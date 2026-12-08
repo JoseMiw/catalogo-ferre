@@ -1,0 +1,2 @@
+# Librerías que necesita la API en producción (Render).
+openpyxl
