@@ -103,13 +103,13 @@ def normalizar_medidas(texto: str) -> str:
     return PATRON_GUION_EN_MEDIDA.sub(r"\1 \2", texto)
 
 
-def _limpiar_basico(texto: str) -> str:
+def limpiar_basico(texto: str) -> str:
     """Minúsculas, sin tildes y espacios simples."""
     # split() corta por cualquier cantidad de espacios; join() los une con uno solo.
     return " ".join(quitar_tildes(texto.lower()).split())
 
 
-def _patron_de_termino(termino: str) -> str:
+def patron_palabra_completa(termino: str) -> str:
     """Patrón que encuentra el término solo como palabra completa.
 
     (?<!\\w) = "antes no hay letra ni número", (?!\\w) = "después tampoco".
@@ -134,10 +134,10 @@ def expandir_terminos(texto: str, diccionario: dict[str, str]) -> str:
     if not diccionario:
         return texto
     # Claves y valores en la misma forma que el texto (minúsculas, sin tildes).
-    limpio = {_limpiar_basico(t): _limpiar_basico(c) for t, c in diccionario.items()}
+    limpio = {limpiar_basico(t): limpiar_basico(c) for t, c in diccionario.items()}
     # Los términos más largos primero: "llave de paso" se prueba antes que "llave".
     terminos = sorted(limpio, key=len, reverse=True)
-    patron = "|".join(_patron_de_termino(termino) for termino in terminos)
+    patron = "|".join(patron_palabra_completa(termino) for termino in terminos)
     # Se agregan espacios alrededor ("p/pvc" -> " para pvc") y luego se limpian.
     texto = re.sub(patron, lambda c: f" {limpio[c.group(0)]} ", texto)
     return " ".join(texto.split())
