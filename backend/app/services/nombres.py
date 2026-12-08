@@ -66,7 +66,7 @@ PALABRAS_CON_TILDE = {
 PATRON_PULGADA = re.compile(r"(\d)\s*(?:''|\"|”|″)")
 
 
-def _quitar_palabras(texto: str, palabras: list[str]) -> str:
+def quitar_palabras(texto: str, palabras: list[str]) -> str:
     """Quita cada palabra de la lista (palabra completa, sin importar mayúsculas)."""
     for palabra in palabras:
         clave = limpiar_basico(palabra)
@@ -105,7 +105,7 @@ def nombre_para_mostrar(
     """
     # 1. Proveedor y código propio fuera (antes de cambiar mayúsculas).
     quitar = [*(palabras_a_quitar or []), codigo]
-    texto = _quitar_palabras(articulo, quitar)
+    texto = quitar_palabras(articulo, quitar)
 
     # 2. Pulgadas con una sola forma: 3/4'' -> 3/4"  y  1-1/2 -> 1 1/2.
     texto = PATRON_PULGADA.sub(r'\1"', texto)
@@ -118,7 +118,7 @@ def nombre_para_mostrar(
 
     # 4. La marca sale de su lugar; se agrega al final, escrita como en la tabla.
     if marca:
-        texto = _quitar_palabras(texto, [marca])
+        texto = quitar_palabras(texto, [marca])
 
     # 5. Cada palabra con su forma correcta y mayúscula solo al inicio.
     palabras = [_formatear_palabra(palabra) for palabra in texto.split()]
