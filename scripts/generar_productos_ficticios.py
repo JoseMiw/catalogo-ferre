@@ -10,7 +10,14 @@ RUTA_SALIDA = Path(__file__).parent / "demo" / "productos_ficticios.csv"
 
 # Mismas columnas y orden que el export real; la última no tiene nombre.
 ENCABEZADOS = [
-    "#", "Código", "Tipo Art.", "Categoría", "Artículo", "Cantidad", "Importe", ""
+    "#",
+    "Código",
+    "Tipo Art.",
+    "Categoría",
+    "Artículo",
+    "Cantidad",
+    "Importe",
+    "",
 ]
 
 # Medidas en pulgadas, escritas con " (luego se varían a '' o sin comillas).
@@ -289,7 +296,8 @@ def generar_filas(total: int, semilla: int) -> list[list[str]]:
         if rng.random() < PROBABILIDAD_SIN_CATEGORIA:
             categoria = ""
 
-        # Datos comerciales inventados: existen solo para que el importador los descarte.
+        # Datos comerciales inventados: existen solo para que
+        # el importador los descarte.
         cantidad = rng.randint(1, 120)
         importe = cantidad * rng.uniform(1.5, 80)
 
@@ -309,7 +317,10 @@ def generar_filas(total: int, semilla: int) -> list[list[str]]:
 
 
 def guardar_csv(filas: list[list[str]], ruta: Path) -> None:
-    """Escribe el CSV con encabezados. utf-8-sig hace que Excel muestre bien las tildes."""
+    """Escribe el CSV con encabezados.
+
+    utf-8-sig hace que Excel muestre bien las tildes.
+    """
     ruta.parent.mkdir(parents=True, exist_ok=True)
     with ruta.open("w", encoding="utf-8-sig", newline="") as archivo:
         escritor = csv.writer(archivo)

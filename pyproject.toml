@@ -1,0 +1,14 @@
+# Configuración de las herramientas de Python del proyecto.
+# Las librerías se listan en requirements-dev.txt (y luego backend/requirements.txt).
+
+[tool.ruff]
+line-length = 88
+target-version = "py314"
+
+[tool.ruff.lint]
+# E/F: errores de estilo y de código   I: imports ordenados
+# UP: sintaxis moderna de Python       B: bugs comunes
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]

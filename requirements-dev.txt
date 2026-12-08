@@ -1,0 +1,5 @@
+# Herramientas para desarrollar (no van a producción).
+# Instalar con el entorno virtual activado:
+#   python -m pip install -r requirements-dev.txt
+ruff
+pytest
