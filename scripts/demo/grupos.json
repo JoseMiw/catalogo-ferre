@@ -1,0 +1,46 @@
+{
+  "Tubería y gasfitería": {
+    "categorias": ["TUBERIAS", "ACCESORIOS PVC", "GASFITERIA", "DESATORADORES"],
+    "palabras": ["tubo", "codo", "union", "tee", "adaptador", "tapon", "llave de paso", "grifo", "trampa", "desatorador", "sonda"]
+  },
+  "Pinturas": {
+    "categorias": ["PINTURAS", "BROCHAS Y RODILLOS"],
+    "palabras": ["pintura", "esmalte", "brocha", "rodillo"]
+  },
+  "Tornillos y clavos": {
+    "categorias": ["TORNILLOS", "CLAVOS"],
+    "palabras": ["tornillo", "perno", "tarugo", "clavo"]
+  },
+  "Herramientas manuales": {
+    "categorias": ["HERRAMIENTAS MANUALES"],
+    "palabras": ["martillo", "alicate", "desarmador", "wincha", "llave francesa", "serrucho"]
+  },
+  "Herramientas eléctricas": {
+    "categorias": ["HERRAMIENTAS ELECTRICAS"],
+    "palabras": ["taladro", "amoladora"]
+  },
+  "Brocas, discos y lijas": {
+    "categorias": ["BROCAS Y DISCOS", "ABRASIVOS"],
+    "palabras": ["broca", "disco", "lija"]
+  },
+  "Electricidad e iluminación": {
+    "categorias": ["ELECTRICIDAD", "ILUMINACION"],
+    "palabras": ["cable", "interruptor", "tomacorriente", "enchufe", "extension", "foco", "fluorescente"]
+  },
+  "Adhesivos y cintas": {
+    "categorias": ["PEGAMENTOS", "ADHESIVOS Y SELLADORES", "CINTAS"],
+    "palabras": ["pegamento", "silicona", "cinta"]
+  },
+  "Cerrajería": {
+    "categorias": ["CERRAJERIA"],
+    "palabras": ["candado", "cerradura", "bisagra"]
+  },
+  "Jardinería": {
+    "categorias": ["JARDINERIA"],
+    "palabras": ["manguera", "pala", "rastrillo"]
+  },
+  "Seguridad y limpieza": {
+    "categorias": ["SEGURIDAD", "LIMPIEZA"],
+    "palabras": ["guante", "lente", "casco", "mascarilla", "escoba", "recogedor", "balde"]
+  }
+}

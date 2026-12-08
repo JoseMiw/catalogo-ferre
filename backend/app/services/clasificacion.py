@@ -1,12 +1,17 @@
-"""Clasificación de productos: marca (y luego grupo) a partir del nombre."""
+"""Clasificación de productos: marca y grupo a partir del nombre y la categoría."""
 
+import json
 import re
+from dataclasses import dataclass
+from pathlib import Path
 
 from app.services.normalizacion import (
     limpiar_basico,
     normalizar_texto,
     patron_palabra_completa,
 )
+
+GRUPO_POR_DEFECTO = "Otros"
 
 
 def detectar_marca(articulo: str, marcas: list[str]) -> str | None:
@@ -34,3 +39,67 @@ def detectar_marca(articulo: str, marcas: list[str]) -> str | None:
                 marca_elegida = marca
 
     return marca_elegida
+
+
+@dataclass
+class ReglaGrupo:
+    """Qué categorías y qué palabras del nombre llevan a un grupo."""
+
+    nombre: str
+    categorias: set[str]  # en minúsculas y sin tildes
+    palabras: list[str]  # en minúsculas y sin tildes
+
+
+def cargar_reglas_grupos(ruta: Path) -> list[ReglaGrupo]:
+    """Lee un JSON {"Grupo": {"categorias": [...], "palabras": [...]}, ...}.
+
+    La demo usa scripts/demo/grupos.json; el negocio real, uno propio en data/.
+    """
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    return [
+        ReglaGrupo(
+            nombre=nombre,
+            categorias={limpiar_basico(c) for c in regla.get("categorias", [])},
+            palabras=[limpiar_basico(p) for p in regla.get("palabras", [])],
+        )
+        for nombre, regla in datos.items()
+    ]
+
+
+def asignar_grupo(
+    categoria: str | None,
+    articulo: str,
+    reglas: list[ReglaGrupo],
+    diccionario: dict[str, str] | None = None,
+) -> str:
+    """Devuelve el nombre del grupo del producto.
+
+    1. Si la categoría está en alguna regla, ese grupo.
+    2. Si no, la palabra clave que aparece más a la izquierda del nombre
+       (la primera palabra suele ser el tipo de producto).
+    3. Si nada encaja, "Otros".
+
+    diccionario: abreviaturas, para que "TORN" se reconozca como "tornillo".
+    """
+    if categoria:
+        clave = limpiar_basico(categoria)
+        for regla in reglas:
+            if clave in regla.categorias:
+                return regla.nombre
+
+    texto = normalizar_texto(articulo, diccionario)
+    grupo_elegido = GRUPO_POR_DEFECTO
+    # (posición, -largo): gana la menor posición y, si empatan, la palabra más
+    # larga ("llave de paso" antes que "llave"), por eso el largo va en negativo.
+    mejor_ubicacion = (len(texto) + 1, 0)
+
+    for regla in reglas:
+        for palabra in regla.palabras:
+            coincidencia = re.search(patron_palabra_completa(palabra), texto)
+            if coincidencia:
+                ubicacion = (coincidencia.start(), -len(palabra))
+                if ubicacion < mejor_ubicacion:
+                    mejor_ubicacion = ubicacion
+                    grupo_elegido = regla.nombre
+
+    return grupo_elegido

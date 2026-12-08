@@ -1,6 +1,17 @@
+from pathlib import Path
+
 import pytest
 
-from app.services.clasificacion import detectar_marca
+from app.services.clasificacion import (
+    GRUPO_POR_DEFECTO,
+    ReglaGrupo,
+    asignar_grupo,
+    cargar_reglas_grupos,
+    detectar_marca,
+)
+from app.services.lectura import leer_productos
+
+DEMO = Path(__file__).resolve().parents[2] / "scripts" / "demo"
 
 # Como llegará de la tabla marca.
 MARCAS = ["Truper", "Pretul", "Pavco", "C&A", "Nicoll", "Forte", "CPP", "Pegafan"]
@@ -31,3 +42,54 @@ def test_detectar_marca(articulo: str, esperado: str | None) -> None:
 
 def test_sin_lista_de_marcas() -> None:
     assert detectar_marca("MARTILLO TRUPER", []) is None
+
+
+# Reglas pequeñas escritas a mano, independientes del JSON de la demo.
+REGLAS = [
+    ReglaGrupo("Tubería", {"tuberias"}, ["tubo", "pvc", "llave de paso"]),
+    ReglaGrupo("Adhesivos", {"pegamentos"}, ["pegamento", "cinta"]),
+    ReglaGrupo("Herramientas", {"herramientas manuales"}, ["martillo", "llave"]),
+    ReglaGrupo("Electricidad", {"iluminacion"}, ["foco"]),
+]
+
+
+@pytest.mark.parametrize(
+    ("categoria", "articulo", "esperado"),
+    [
+        # 1. Por categoría, sin importar mayúsculas ni tildes.
+        ("TUBERIAS", "LO QUE SEA", "Tubería"),
+        ("Iluminación", "LO QUE SEA", "Electricidad"),
+        # 2. Sin categoría (o categoría desconocida): por palabras del nombre.
+        (None, "FOCO LED 9W", "Electricidad"),
+        ("CATEGORIA NUEVA", "MARTILLO 16 OZ", "Herramientas"),
+        # Gana la palabra más a la izquierda: "pegamento" va antes que "pvc".
+        (None, "PEGAMENTO PARA PVC 1/4 GL", "Adhesivos"),
+        # A igual posición, la frase más larga: "llave de paso" gana a "llave".
+        (None, "LLAVE DE PASO 1/2''", "Tubería"),
+        (None, "LLAVE FRANCESA 8''", "Herramientas"),
+        # 3. Nada encaja.
+        (None, "PRODUCTO RARO XYZ", GRUPO_POR_DEFECTO),
+    ],
+)
+def test_asignar_grupo(categoria: str | None, articulo: str, esperado: str) -> None:
+    assert asignar_grupo(categoria, articulo, REGLAS) == esperado
+
+
+def test_asignar_grupo_entiende_abreviaturas() -> None:
+    reglas = [ReglaGrupo("Tornillos", set(), ["tornillo"])]
+    assert asignar_grupo(None, "TORN 8 X 1''", reglas) == GRUPO_POR_DEFECTO
+    assert asignar_grupo(None, "TORN 8 X 1''", reglas, {"torn": "tornillo"}) == (
+        "Tornillos"
+    )
+
+
+def test_ningun_producto_de_la_demo_queda_en_otros() -> None:
+    """Con el JSON de la demo, cada producto (con o sin categoría) tiene grupo."""
+    reglas = cargar_reglas_grupos(DEMO / "grupos.json")
+    abreviaturas = {"torn": "tornillo", "pint": "pintura", "pegam": "pegamento"}
+    abreviaturas["desatorad"] = "desatorador"
+
+    assert len(reglas) == 11
+    for fila in leer_productos(DEMO / "productos_ficticios.csv").filas:
+        grupo = asignar_grupo(fila.categoria, fila.articulo, reglas, abreviaturas)
+        assert grupo != GRUPO_POR_DEFECTO, fila.articulo
