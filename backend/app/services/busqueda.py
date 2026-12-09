@@ -40,6 +40,9 @@ where p.activo
      or to_tsvector('spanish', p.texto_normalizado) @@ c.tsq
      or extensions.word_similarity(c.q, p.texto_normalizado) >= %(umbral)s
   )
+  -- Filtros opcionales: si no se pasan (NULL), dejan pasar todo.
+  and (%(grupo_id)s::bigint is null or p.grupo_id = %(grupo_id)s::bigint)
+  and (%(marca_id)s::bigint is null or p.marca_id = %(marca_id)s::bigint)
 order by
     -- 1. Código exacto primero. coalesce: codigo_sayge suele ser NULL y, en
     --    orden descendente, PostgreSQL pondría los NULL antes que los true.
@@ -61,7 +64,11 @@ class ResultadoBusqueda:
 
 
 def preparar_parametros(
-    consulta: str, diccionario: dict[str, str], limite: int
+    consulta: str,
+    diccionario: dict[str, str],
+    limite: int,
+    grupo_id: int | None = None,
+    marca_id: int | None = None,
 ) -> dict[str, Any]:
     """Arma los valores para los huecos del SQL."""
     return {
@@ -70,6 +77,8 @@ def preparar_parametros(
         "codigo": consulta.strip().upper(),
         "umbral": UMBRAL_PARECIDO,
         "limite": limite,
+        "grupo_id": grupo_id,
+        "marca_id": marca_id,
     }
 
 
@@ -80,10 +89,16 @@ def cargar_diccionario(conexion: psycopg.Connection) -> dict[str, str]:
 
 
 def buscar_productos(
-    conexion: psycopg.Connection, consulta: str, limite: int
+    conexion: psycopg.Connection,
+    consulta: str,
+    limite: int,
+    grupo_id: int | None = None,
+    marca_id: int | None = None,
 ) -> ResultadoBusqueda:
-    """Normaliza la consulta y devuelve los productos más relevantes."""
-    parametros = preparar_parametros(consulta, cargar_diccionario(conexion), limite)
+    """Normaliza la consulta y devuelve los productos más relevantes, dentro
+    del grupo y la marca indicados (si se indican)."""
+    diccionario = cargar_diccionario(conexion)
+    parametros = preparar_parametros(consulta, diccionario, limite, grupo_id, marca_id)
     # dict_row: cada fila llega como diccionario en vez de tupla.
     with conexion.cursor(row_factory=dict_row) as cursor:
         cursor.execute(SQL_BUSCAR, parametros)

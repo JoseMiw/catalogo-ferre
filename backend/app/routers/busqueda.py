@@ -35,9 +35,17 @@ def buscar(
     ],
     conexion: Annotated[psycopg.Connection, Depends(obtener_conexion)],
     limite: Annotated[int, Query(ge=1, le=50)] = 20,
+    grupo_id: Annotated[
+        int | None, Query(ge=1, description="Filtrar por grupo")
+    ] = None,
+    marca_id: Annotated[
+        int | None, Query(ge=1, description="Filtrar por marca")
+    ] = None,
 ) -> RespuestaBusqueda:
     """Busca productos por texto libre, código, medidas o sinónimos."""
-    resultado = buscar_productos(conexion, q, limite)
+    resultado = buscar_productos(
+        conexion, q, limite, grupo_id=grupo_id, marca_id=marca_id
+    )
     return RespuestaBusqueda(
         consulta=resultado.consulta,
         resultados=[ProductoResultado(**fila) for fila in resultado.productos],
