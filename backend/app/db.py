@@ -1,6 +1,7 @@
 """Conexión a PostgreSQL (Supabase)."""
 
 import os
+from collections.abc import Iterator
 
 import psycopg
 
@@ -17,3 +18,13 @@ def conectar() -> psycopg.Connection:
             "Falta DATABASE_URL. Copia .env.example como .env y complétalo."
         )
     return psycopg.connect(url)
+
+
+def obtener_conexion() -> Iterator[psycopg.Connection]:
+    """Dependencia de FastAPI: una conexión por petición.
+
+    Lo que va antes del yield se ejecuta al llegar la petición; el endpoint usa la
+    conexión; y al terminar la respuesta, el "with" la cierra.
+    """
+    with conectar() as conexion:
+        yield conexion
