@@ -1,0 +1,37 @@
+[
+  {"tipo": "medida", "consulta": "tubo de 3/4", "esperados": ["000060", "2037828383816"]},
+  {"tipo": "medida", "consulta": "codo de media", "esperados": ["T3638", "2002035902362"]},
+  {"tipo": "medida", "consulta": "llave de paso tres cuartos", "esperados": ["050179", "P5067"]},
+  {"tipo": "medida", "consulta": "broca 5/16", "esperados": ["P9926", "T8774"]},
+  {"tipo": "medida", "consulta": "tee de 4 pulgadas", "esperados": ["012614"]},
+
+  {"tipo": "sinonimo", "consulta": "empalme de 3/4", "esperados": ["P2005", "T5802"]},
+  {"tipo": "sinonimo", "consulta": "pint latex bco", "esperados": ["051464", "T5474"]},
+  {"tipo": "sinonimo", "consulta": "pegam p/ pvc", "esperados": ["T3010", "P2973", "T9012", "P8873", "P8844"]},
+  {"tipo": "sinonimo", "consulta": "torn drywall", "esperados": ["T4400", "086966", "024733"]},
+  {"tipo": "sinonimo", "consulta": "desatorad liquido", "esperados": ["067495", "011038"]},
+
+  {"tipo": "tipeo", "consulta": "tuvo pbc desague", "esperados": ["004461", "065509", "M3111", "P7854", "P5011"]},
+  {"tipo": "tipeo", "consulta": "candao forte", "esperados": ["2025069213447", "060213"]},
+  {"tipo": "tipeo", "consulta": "martiyo", "esperados": ["080953", "2035745293472", "T1139"]},
+  {"tipo": "tipeo", "consulta": "silicona trasparente", "esperados": ["2010909580785", "2028168587618", "M3272"]},
+  {"tipo": "tipeo", "consulta": "amoladora boch", "esperados": ["001379"]},
+
+  {"tipo": "codigo", "consulta": "011038", "esperados": ["011038"]},
+  {"tipo": "codigo", "consulta": "m6836", "esperados": ["M6836"]},
+  {"tipo": "codigo", "consulta": "2045959939484", "esperados": ["2045959939484"]},
+  {"tipo": "codigo", "consulta": "000060", "esperados": ["000060"]},
+  {"tipo": "codigo", "consulta": "T4301", "esperados": ["T4301"]},
+
+  {"tipo": "marca", "consulta": "wincha stanley", "esperados": ["2043402150631"]},
+  {"tipo": "marca", "consulta": "foco philips 9w", "esperados": ["039302"]},
+  {"tipo": "marca", "consulta": "cable indeco 12", "esperados": ["M9942"]},
+  {"tipo": "marca", "consulta": "taladro truper", "esperados": ["086132"]},
+  {"tipo": "marca", "consulta": "cerradura cantol", "esperados": ["080124"]},
+
+  {"tipo": "descripcion", "consulta": "algo para destapar el desagüe", "esperados": ["T9204", "2053498184952", "047828", "M4065", "067495", "011038"]},
+  {"tipo": "descripcion", "consulta": "para pintar la pared", "esperados": ["P1857", "051464", "T5474", "P4997", "T7014", "036586", "T5690", "P8293", "2075625482815", "T4703", "004744"]},
+  {"tipo": "descripcion", "consulta": "para proteger las manos", "esperados": ["031243", "2050771540530", "P2782", "2048854078408"]},
+  {"tipo": "descripcion", "consulta": "para cortar fierro", "esperados": ["2026611340236", "059391", "M5552", "071315", "001379"]},
+  {"tipo": "descripcion", "consulta": "para proteger los ojos", "esperados": ["020716", "T2738"]}
+]
