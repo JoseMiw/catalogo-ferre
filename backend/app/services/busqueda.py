@@ -27,6 +27,14 @@ UMBRAL_PARECIDO = 0.2
 # empataron (28/30) y 0.5 bajó a 27/30; se eligió el más estricto del empate.
 UMBRAL_TIPEO = 0.4
 
+# Parecido mínimo (1 - distancia coseno) para aceptar un resultado semántico.
+# La semántica siempre devuelve "lo más cercano", aunque la consulta no tenga
+# sentido. Medido con el set de consultas: los aciertos de descripciones
+# estuvieron entre 0.46 y 0.66; consultas sin sentido dieron 0.25-0.59
+# ("asdfgh" 0.33, "pizza con queso" 0.25, "zapatillas nike" 0.59). Con 0.45 se
+# conservan todos los aciertos y se corta la basura en 4 de 6 casos.
+UMBRAL_SEMANTICO = 0.45
+
 # Cuántos resultados se piden a cada búsqueda antes de mezclarlas.
 CANDIDATOS = 30
 
@@ -96,6 +104,7 @@ join grupo g on g.id = p.grupo_id
 left join marca m on m.id = p.marca_id
 where p.activo
   and p.embedding is not null
+  and 1 - (p.embedding <=> %(vector)s::extensions.vector) >= %(umbral)s
   and (%(grupo_id)s::bigint is null or p.grupo_id = %(grupo_id)s::bigint)
   and (%(marca_id)s::bigint is null or p.marca_id = %(marca_id)s::bigint)
 order by p.embedding <=> %(vector)s::extensions.vector, p.id
@@ -161,13 +170,13 @@ def buscar_semantica(
 ) -> ResultadoBusqueda:
     """Los productos de significado más parecido a la consulta.
 
-    Siempre devuelve algo, aunque la consulta no tenga sentido: el mínimo de
-    parecido se decide después de medir con scripts/evaluar_busqueda.py.
+    Solo devuelve los que tienen un parecido de al menos UMBRAL_SEMANTICO.
     """
     # La consulta va tal cual: el modelo entiende lenguaje natural.
     vector = vectorizar([consulta])[0]
     parametros = {
         "vector": vector_a_texto(vector),
+        "umbral": UMBRAL_SEMANTICO,
         "limite": limite,
         "grupo_id": grupo_id,
         "marca_id": marca_id,

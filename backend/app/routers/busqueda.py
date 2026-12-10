@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from app.db import obtener_conexion
-from app.services.busqueda import buscar_productos
+from app.services.busqueda import buscar_hibrida
 
 router = APIRouter(tags=["búsqueda"])
 
@@ -42,8 +42,11 @@ def buscar(
         int | None, Query(ge=1, description="Filtrar por marca")
     ] = None,
 ) -> RespuestaBusqueda:
-    """Busca productos por texto libre, código, medidas o sinónimos."""
-    resultado = buscar_productos(
+    """Busca productos por código, medidas, sinónimos, errores de tipeo o
+    descripción ("para proteger las manos"): búsqueda híbrida texto + IA."""
+    # Las columnas internas (es_codigo, parecido...) no salen en la respuesta:
+    # ProductoResultado solo toma los campos que declara.
+    resultado = buscar_hibrida(
         conexion, q, limite, grupo_id=grupo_id, marca_id=marca_id
     )
     return RespuestaBusqueda(

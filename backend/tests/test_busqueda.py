@@ -156,8 +156,9 @@ def llamadas(
         registro.append((consulta, limite, grupo_id, marca_id))
         return ResultadoBusqueda(consulta="tubo de 3/4", productos=[PRODUCTO])
 
-    # monkeypatch cambia buscar_productos solo durante esta prueba.
-    monkeypatch.setattr(router_busqueda, "buscar_productos", buscar_falso)
+    # monkeypatch cambia buscar_hibrida solo durante esta prueba: así no se usa
+    # ni la base ni el modelo de IA.
+    monkeypatch.setattr(router_busqueda, "buscar_hibrida", buscar_falso)
     yield registro
 
 

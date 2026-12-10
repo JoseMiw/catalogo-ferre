@@ -33,6 +33,11 @@ def _modelo() -> TextEmbedding:
     return TextEmbedding(model_name=MODELO)
 
 
+def precargar_modelo() -> None:
+    """Carga el modelo ya, para que la primera búsqueda no tarde de más."""
+    _modelo()
+
+
 def vectorizar(textos: list[str]) -> list[list[float]]:
     """Un embedding por cada texto, en el mismo orden."""
     # embed() devuelve arrays de numpy; tolist() los pasa a listas normales.
