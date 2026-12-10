@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI
 
+from app.db import abrir_pool, cerrar_pool
 from app.routers import busqueda, catalogo
 from app.services.embeddings import precargar_modelo
 
@@ -22,11 +23,13 @@ load_dotenv()
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Lo de antes del yield corre al encender la API; lo de después, al apagarla.
 
-    Carga el modelo de IA una sola vez al arrancar (tarda unos segundos), para
-    que la primera búsqueda no sea lenta.
+    Al arrancar: carga el modelo de IA (para que la primera búsqueda no sea
+    lenta) y abre el pool de conexiones. Al apagar: cierra el pool.
     """
     precargar_modelo()
+    abrir_pool()
     yield
+    cerrar_pool()
 
 
 app = FastAPI(title="CatalogoFerre API", lifespan=lifespan)
