@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { buscarProductos, listarGrupos, listarMarcas } from './api.js'
+import BotonVoz from './components/BotonVoz.jsx'
 import DetalleProducto from './components/DetalleProducto.jsx'
 import Filtros from './components/Filtros.jsx'
 import TarjetaProducto from './components/TarjetaProducto.jsx'
@@ -18,6 +19,9 @@ function App() {
   const [marcas, setMarcas] = useState([])
   const [grupoId, setGrupoId] = useState('')
   const [marcaId, setMarcaId] = useState('')
+
+  // Aviso de la búsqueda por voz (permiso, no se oyó nada...). null = ninguno.
+  const [avisoVoz, setAvisoVoz] = useState(null)
 
   // El producto abierto en el detalle (null = ninguno).
   const [abierto, setAbierto] = useState(null)
@@ -69,12 +73,25 @@ function App() {
     }
   }
 
-  function buscar(evento) {
-    evento.preventDefault() // que el formulario no recargue la página
-    const texto = consulta.trim()
+  // Busca un texto con los filtros elegidos. La usan el formulario y la voz.
+  function buscarTexto(textoEscrito) {
+    const texto = textoEscrito.trim()
     if (!texto) return
+    setAvisoVoz(null)
     setTextoBuscado(texto)
     ejecutarBusqueda(texto, { grupoId, marcaId })
+  }
+
+  function buscar(evento) {
+    evento.preventDefault() // que el formulario no recargue la página
+    buscarTexto(consulta)
+  }
+
+  // Lo dictado se escribe en la caja (para que el vendedor vea qué se
+  // entendió) y se busca de inmediato.
+  function buscarPorVoz(texto) {
+    setConsulta(texto)
+    buscarTexto(texto)
   }
 
   function cambiarGrupo(nuevoGrupoId) {
@@ -109,6 +126,7 @@ function App() {
             autoComplete="off"
             className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-lg shadow-sm focus:border-primario focus:ring-2 focus:ring-primario-claro focus:outline-none"
           />
+          <BotonVoz onTexto={buscarPorVoz} onError={setAvisoVoz} desactivado={cargando} />
           <button
             type="submit"
             disabled={cargando}
@@ -117,6 +135,8 @@ function App() {
             Buscar
           </button>
         </form>
+
+        {avisoVoz && <p className="mt-2 text-sm text-amber-700">{avisoVoz}</p>}
 
         <Filtros
           grupos={grupos}
