@@ -134,10 +134,12 @@ on conflict (codigo_taqini) do update set
     grupo_id          = excluded.grupo_id,
     marca_id          = excluded.marca_id,
     texto_normalizado = excluded.texto_normalizado,
-    -- Si cambió el texto, el embedding viejo ya no sirve (queda NULL y el
-    -- script de IA lo vuelve a calcular). Si no cambió, se conserva.
+    -- Si cambió el texto o el grupo (el modelo lee los dos), el embedding viejo
+    -- ya no sirve: queda NULL y el script de IA lo vuelve a calcular.
+    -- Si no cambió ninguno, se conserva.
     embedding = case
         when producto.texto_normalizado = excluded.texto_normalizado
+         and producto.grupo_id = excluded.grupo_id
         then producto.embedding
     end
 """
