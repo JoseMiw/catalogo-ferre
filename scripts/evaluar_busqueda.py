@@ -21,13 +21,20 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "backend"))
 
 from app.db import conectar  # noqa: E402 (import después de modificar sys.path)
-from app.services.busqueda import buscar_productos  # noqa: E402
+from app.services.busqueda import (  # noqa: E402
+    buscar_hibrida,
+    buscar_productos,
+    buscar_semantica,
+)
 
 TOP = 5  # acierto = algún producto esperado entre los 5 primeros
 
-# Las búsquedas que se pueden evaluar. En la semana 2 se agregan la semántica
-# y la híbrida, y se comparan las tres con el mismo set de consultas.
-MODOS = {"texto": buscar_productos}
+# Las búsquedas que se pueden evaluar, todas con el mismo set de consultas.
+MODOS = {
+    "texto": buscar_productos,
+    "semantica": buscar_semantica,
+    "hibrida": buscar_hibrida,
+}
 
 
 def leer_argumentos() -> argparse.Namespace:

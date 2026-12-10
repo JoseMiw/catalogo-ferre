@@ -5,7 +5,12 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.routers import busqueda as router_busqueda
-from app.services.busqueda import ResultadoBusqueda, preparar_parametros
+from app.services.busqueda import (
+    ResultadoBusqueda,
+    fusionar_rrf,
+    ordenar_hibrido,
+    preparar_parametros,
+)
 
 # --- El servicio (sin base de datos) -----------------------------------------
 
@@ -27,6 +32,92 @@ def test_preparar_parametros_codigo_en_mayusculas() -> None:
 def test_preparar_parametros_con_filtros() -> None:
     parametros = preparar_parametros("tubo", {}, 20, grupo_id=3, marca_id=7)
     assert (parametros["grupo_id"], parametros["marca_id"]) == (3, 7)
+
+
+# --- RRF: mezcla de listas por puesto ------------------------------------------
+
+
+def test_rrf_gana_el_que_sale_arriba_en_las_dos_listas() -> None:
+    # 3 no es primero en ninguna, pero está alto en las dos.
+    assert fusionar_rrf([[1, 3, 2], [4, 3, 1]])[0] in (1, 3)
+    assert fusionar_rrf([[1, 3, 2], [4, 3, 1]]).index(3) < 2
+
+
+def test_rrf_ejemplo_del_docstring() -> None:
+    assert fusionar_rrf([[1, 2, 3], [3, 1]]) == [1, 3, 2]
+
+
+def test_rrf_incluye_ids_de_una_sola_lista() -> None:
+    # "guantes" solo lo encuentra la semántica: igual debe aparecer.
+    assert set(fusionar_rrf([[1, 2], [9]])) == {1, 2, 9}
+
+
+def test_rrf_en_empate_gana_la_primera_lista() -> None:
+    # 1 y 2 son primeros en una lista cada uno: empatan, gana el de texto.
+    assert fusionar_rrf([[1], [2]]) == [1, 2]
+
+
+def test_rrf_con_una_lista_vacia_respeta_la_otra() -> None:
+    assert fusionar_rrf([[], [5, 4, 3]]) == [5, 4, 3]
+
+
+def test_rrf_sin_listas() -> None:
+    assert fusionar_rrf([]) == []
+
+
+# --- Orden de la búsqueda híbrida (listas falsas, sin base ni modelo) ----------
+
+
+def de_texto(
+    ident: int,
+    *,
+    es_codigo: bool = False,
+    todas_palabras: bool = False,
+    parecido: float = 0.0,
+) -> dict[str, object]:
+    """Un resultado falso de la búsqueda por texto."""
+    return {
+        "id": ident,
+        "es_codigo": es_codigo,
+        "todas_palabras": todas_palabras,
+        "parecido": parecido,
+    }
+
+
+def de_semantica(*ids: int) -> list[dict[str, object]]:
+    return [{"id": ident} for ident in ids]
+
+
+def test_hibrido_codigo_exacto_devuelve_solo_ese() -> None:
+    texto = [de_texto(7, es_codigo=True), de_texto(8, parecido=0.9)]
+    assert ordenar_hibrido(texto, de_semantica(1, 2)) == [7]
+
+
+def test_hibrido_todas_las_palabras_van_primero() -> None:
+    # "tubo 3/4": los tubos de 3/4 (1 y 2) no los mueve la semántica.
+    texto = [de_texto(1, todas_palabras=True), de_texto(2, todas_palabras=True)]
+    assert ordenar_hibrido(texto, de_semantica(9, 2, 1))[:2] == [1, 2]
+
+
+def test_hibrido_detras_de_los_exactos_va_la_semantica() -> None:
+    texto = [de_texto(1, todas_palabras=True)]
+    assert ordenar_hibrido(texto, de_semantica(9, 1)) == [1, 9]
+
+
+def test_hibrido_ignora_el_ruido_poco_parecido() -> None:
+    # "para proteger las manos": 5 se parece solo por "para...".
+    texto = [de_texto(5, parecido=0.3)]
+    assert ordenar_hibrido(texto, de_semantica(4)) == [4]
+
+
+def test_hibrido_mezcla_tipeo_con_semantica() -> None:
+    # "candao forte": 3 es muy parecido por letras y la semántica también lo trae.
+    texto = [de_texto(3, parecido=0.52), de_texto(6, parecido=0.45)]
+    assert ordenar_hibrido(texto, de_semantica(3, 4))[0] == 3
+
+
+def test_hibrido_sin_resultados() -> None:
+    assert ordenar_hibrido([], []) == []
 
 
 # --- El endpoint (con la base y el servicio reemplazados) --------------------

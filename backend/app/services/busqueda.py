@@ -1,5 +1,10 @@
-"""Búsqueda de productos por texto: full-text (palabras exactas) + trigramas
-(errores de tipeo). Decidido con los experimentos del paso 5.2.
+"""Búsqueda de productos.
+
+- Por texto: full-text (palabras exactas) + trigramas (errores de tipeo).
+  Decidido con los experimentos del paso 5.2.
+- Semántica: embeddings (significado), para descripciones como
+  "para proteger las manos".
+- Híbrida: mezcla las dos con Reciprocal Rank Fusion (RRF).
 """
 
 from dataclasses import dataclass
@@ -8,11 +13,25 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from app.services.embeddings import vector_a_texto, vectorizar
 from app.services.normalizacion import normalizar_texto
 
 # Parecido mínimo (word_similarity) para aceptar un producto sin todas las
 # palabras exactas. 0.2 deja pasar "tuvo pbc" (0.25) -> tubos de PVC.
 UMBRAL_PARECIDO = 0.2
+
+# En la híbrida, parecido mínimo para que un producto de la búsqueda por texto
+# (sin todas las palabras) entre a la mezcla. Más estricto que 0.2 para dejar
+# pasar errores de tipeo ("candao" -> candado) pero no el ruido de palabras
+# sueltas ("para ..."). Medido con scripts/evaluar_busqueda.py: 0.3 y 0.4
+# empataron (28/30) y 0.5 bajó a 27/30; se eligió el más estricto del empate.
+UMBRAL_TIPEO = 0.4
+
+# Cuántos resultados se piden a cada búsqueda antes de mezclarlas.
+CANDIDATOS = 30
+
+# Constante estándar de RRF: evita que el puesto 1 pese demasiado.
+K_RRF = 60
 
 # %(nombre)s son huecos que psycopg llena con los valores del diccionario.
 # 'spanish' debe coincidir con el índice de la migración 005.
@@ -28,7 +47,12 @@ select
     p.nombre_mostrar as nombre,
     coalesce(p.imagen_miniatura_url, g.imagen_generica_url) as imagen_url,
     g.nombre as grupo,
-    m.nombre as marca
+    m.nombre as marca,
+    -- coalesce: codigo_sayge suele ser NULL, y NULL no es ni true ni false.
+    (p.codigo_taqini = c.codigo or coalesce(p.codigo_sayge = c.codigo, false))
+        as es_codigo,
+    to_tsvector('spanish', p.texto_normalizado) @@ c.tsq as todas_palabras,
+    extensions.word_similarity(c.q, p.texto_normalizado) as parecido
 from producto p
 join grupo g on g.id = p.grupo_id
 left join marca m on m.id = p.marca_id
@@ -44,15 +68,37 @@ where p.activo
   and (%(grupo_id)s::bigint is null or p.grupo_id = %(grupo_id)s::bigint)
   and (%(marca_id)s::bigint is null or p.marca_id = %(marca_id)s::bigint)
 order by
-    -- 1. Código exacto primero. coalesce: codigo_sayge suele ser NULL y, en
-    --    orden descendente, PostgreSQL pondría los NULL antes que los true.
-    (p.codigo_taqini = c.codigo or coalesce(p.codigo_sayge = c.codigo, false)) desc,
+    -- 1. Código exacto primero.
+    es_codigo desc,
     -- 2. Los que tienen todas las palabras (con la medida exacta).
-    to_tsvector('spanish', p.texto_normalizado) @@ c.tsq desc,
+    todas_palabras desc,
     -- 3. Los más parecidos; similarity desempata ("tubo 3/4" frente a "tubo 1").
-    extensions.word_similarity(c.q, p.texto_normalizado) desc,
+    parecido desc,
     extensions.similarity(c.q, p.texto_normalizado) desc,
     p.id
+limit %(limite)s
+"""
+
+# <=> es la distancia coseno de pgvector: 0 = mismo significado, 2 = opuesto.
+# parecido = 1 - distancia, para leerlo como "más alto = más parecido".
+SQL_SEMANTICA = """
+select
+    p.id,
+    coalesce(p.codigo_sayge, p.codigo_taqini) as codigo,
+    p.nombre_mostrar as nombre,
+    coalesce(p.imagen_miniatura_url, g.imagen_generica_url) as imagen_url,
+    g.nombre as grupo,
+    m.nombre as marca,
+    false as es_codigo,
+    1 - (p.embedding <=> %(vector)s::extensions.vector) as parecido
+from producto p
+join grupo g on g.id = p.grupo_id
+left join marca m on m.id = p.marca_id
+where p.activo
+  and p.embedding is not null
+  and (%(grupo_id)s::bigint is null or p.grupo_id = %(grupo_id)s::bigint)
+  and (%(marca_id)s::bigint is null or p.marca_id = %(marca_id)s::bigint)
+order by p.embedding <=> %(vector)s::extensions.vector, p.id
 limit %(limite)s
 """
 
@@ -104,3 +150,98 @@ def buscar_productos(
         cursor.execute(SQL_BUSCAR, parametros)
         productos = cursor.fetchall()
     return ResultadoBusqueda(consulta=parametros["texto"], productos=productos)
+
+
+def buscar_semantica(
+    conexion: psycopg.Connection,
+    consulta: str,
+    limite: int,
+    grupo_id: int | None = None,
+    marca_id: int | None = None,
+) -> ResultadoBusqueda:
+    """Los productos de significado más parecido a la consulta.
+
+    Siempre devuelve algo, aunque la consulta no tenga sentido: el mínimo de
+    parecido se decide después de medir con scripts/evaluar_busqueda.py.
+    """
+    # La consulta va tal cual: el modelo entiende lenguaje natural.
+    vector = vectorizar([consulta])[0]
+    parametros = {
+        "vector": vector_a_texto(vector),
+        "limite": limite,
+        "grupo_id": grupo_id,
+        "marca_id": marca_id,
+    }
+    with conexion.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(SQL_SEMANTICA, parametros)
+        productos = cursor.fetchall()
+    return ResultadoBusqueda(consulta=consulta, productos=productos)
+
+
+def fusionar_rrf(listas: list[list[int]], k: int = K_RRF) -> list[int]:
+    """Junta varias listas de ids ordenadas con Reciprocal Rank Fusion.
+
+    Cada id suma 1 / (k + puesto) por cada lista en la que aparece. Solo
+    importan los puestos, no los puntajes de cada búsqueda.
+
+    [[1, 2, 3], [3, 1]] -> [1, 3, 2]
+    (1 suma 1/61 + 1/62; 3 suma 1/63 + 1/61; 2 suma solo 1/62)
+    """
+    puntajes: dict[int, float] = {}
+    for lista in listas:
+        for puesto, ident in enumerate(lista, start=1):
+            puntajes[ident] = puntajes.get(ident, 0) + 1 / (k + puesto)
+    # sorted es "estable": en un empate se respeta el orden en que se vieron
+    # los ids, así que gana la primera lista (la de texto).
+    return sorted(puntajes, key=lambda ident: puntajes[ident], reverse=True)
+
+
+def ordenar_hibrido(
+    texto: list[dict[str, Any]], semantica: list[dict[str, Any]]
+) -> list[int]:
+    """Decide el orden final de la búsqueda híbrida (ids de producto).
+
+    1. Si la consulta es un código exacto: solo ese producto. Un código no
+       tiene "significado", la semántica solo metería ruido.
+    2. Los que tienen todas las palabras van primero, en el orden del texto:
+       ahí la búsqueda por texto es casi perfecta ("tubo 3/4").
+    3. Detrás, RRF entre la semántica y los del texto muy parecidos
+       (errores de tipeo). Si no hubo paso 2, esto es todo el resultado
+       (descripciones como "para proteger las manos").
+    """
+    por_codigo = [p["id"] for p in texto if p["es_codigo"]]
+    if por_codigo:
+        return por_codigo
+
+    exactos = [p["id"] for p in texto if p["todas_palabras"]]
+    parecidos = [
+        p["id"]
+        for p in texto
+        if not p["todas_palabras"] and p["parecido"] >= UMBRAL_TIPEO
+    ]
+    mezcla = fusionar_rrf([parecidos, [p["id"] for p in semantica]])
+    return exactos + [ident for ident in mezcla if ident not in exactos]
+
+
+def buscar_hibrida(
+    conexion: psycopg.Connection,
+    consulta: str,
+    limite: int,
+    grupo_id: int | None = None,
+    marca_id: int | None = None,
+) -> ResultadoBusqueda:
+    """Búsqueda por texto + semántica. El orden lo decide ordenar_hibrido."""
+    texto = buscar_productos(conexion, consulta, CANDIDATOS, grupo_id, marca_id)
+
+    # Si es un código exacto no hace falta el modelo: se ahorra ese trabajo.
+    if any(p["es_codigo"] for p in texto.productos):
+        semantica = []
+    else:
+        semantica = buscar_semantica(
+            conexion, consulta, CANDIDATOS, grupo_id, marca_id
+        ).productos
+
+    orden = ordenar_hibrido(texto.productos, semantica)
+    por_id = {p["id"]: p for p in semantica + texto.productos}
+    productos = [por_id[ident] for ident in orden[:limite]]
+    return ResultadoBusqueda(consulta=texto.consulta, productos=productos)
