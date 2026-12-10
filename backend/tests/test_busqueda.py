@@ -90,34 +90,46 @@ def de_semantica(*ids: int) -> list[dict[str, object]]:
 
 def test_hibrido_codigo_exacto_devuelve_solo_ese() -> None:
     texto = [de_texto(7, es_codigo=True), de_texto(8, parecido=0.9)]
-    assert ordenar_hibrido(texto, de_semantica(1, 2)) == [7]
+    assert ordenar_hibrido(texto, de_semantica(1, 2), True) == [7]
 
 
-def test_hibrido_todas_las_palabras_van_primero() -> None:
-    # "tubo 3/4": los tubos de 3/4 (1 y 2) no los mueve la semántica.
-    texto = [de_texto(1, todas_palabras=True), de_texto(2, todas_palabras=True)]
-    assert ordenar_hibrido(texto, de_semantica(9, 2, 1))[:2] == [1, 2]
+def test_hibrido_si_nombra_un_producto_solo_usa_el_texto() -> None:
+    # "tubo 3/4": primero los que tienen todas las palabras (1 y 2), detrás el
+    # muy parecido (5); el poco parecido (6) y la semántica (9) no entran.
+    texto = [
+        de_texto(1, todas_palabras=True),
+        de_texto(2, todas_palabras=True),
+        de_texto(5, parecido=0.5),
+        de_texto(6, parecido=0.3),
+    ]
+    assert ordenar_hibrido(texto, de_semantica(9, 2, 1), True) == [1, 2, 5]
 
 
-def test_hibrido_detras_de_los_exactos_va_la_semantica() -> None:
-    texto = [de_texto(1, todas_palabras=True)]
-    assert ordenar_hibrido(texto, de_semantica(9, 1)) == [1, 9]
+def test_hibrido_nombra_un_producto_pero_no_en_el_grupo_filtrado() -> None:
+    # "tubo de 3/4" con filtro Cerrajería: el texto no encuentra nada en el
+    # grupo y la semántica trae candados. Debe quedar vacío, no candados.
+    assert ordenar_hibrido([], de_semantica(30, 31, 32), True) == []
+
+
+def test_hibrido_descripcion_usa_la_semantica() -> None:
+    # "para proteger las manos": ningún producto tiene todas las palabras.
+    assert ordenar_hibrido([], de_semantica(4, 8), False) == [4, 8]
 
 
 def test_hibrido_ignora_el_ruido_poco_parecido() -> None:
     # "para proteger las manos": 5 se parece solo por "para...".
     texto = [de_texto(5, parecido=0.3)]
-    assert ordenar_hibrido(texto, de_semantica(4)) == [4]
+    assert ordenar_hibrido(texto, de_semantica(4), False) == [4]
 
 
 def test_hibrido_mezcla_tipeo_con_semantica() -> None:
     # "candao forte": 3 es muy parecido por letras y la semántica también lo trae.
     texto = [de_texto(3, parecido=0.52), de_texto(6, parecido=0.45)]
-    assert ordenar_hibrido(texto, de_semantica(3, 4))[0] == 3
+    assert ordenar_hibrido(texto, de_semantica(3, 4), False)[0] == 3
 
 
 def test_hibrido_sin_resultados() -> None:
-    assert ordenar_hibrido([], []) == []
+    assert ordenar_hibrido([], [], False) == []
 
 
 # --- El endpoint (con la base y el servicio reemplazados) --------------------

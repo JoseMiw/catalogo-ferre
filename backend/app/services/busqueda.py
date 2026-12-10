@@ -112,6 +112,23 @@ limit %(limite)s
 """
 
 
+# ¿Algún producto activo de TODO el catálogo (sin filtros) tiene todas las
+# palabras de la consulta, o ese código? Usa el índice de full-text (005).
+SQL_NOMBRA_PRODUCTO = """
+select exists (
+    select 1
+    from producto
+    where activo
+      and (
+            codigo_taqini = %(codigo)s
+         or codigo_sayge = %(codigo)s
+         or to_tsvector('spanish', texto_normalizado)
+            @@ plainto_tsquery('spanish', %(texto)s::text)
+      )
+)
+"""
+
+
 @dataclass
 class ResultadoBusqueda:
     consulta: str  # la consulta normalizada: lo que "entendió" la búsqueda
@@ -206,17 +223,23 @@ def fusionar_rrf(listas: list[list[int]], k: int = K_RRF) -> list[int]:
 
 
 def ordenar_hibrido(
-    texto: list[dict[str, Any]], semantica: list[dict[str, Any]]
+    texto: list[dict[str, Any]],
+    semantica: list[dict[str, Any]],
+    nombra_producto: bool,
 ) -> list[int]:
     """Decide el orden final de la búsqueda híbrida (ids de producto).
 
+    nombra_producto: si algún producto de todo el catálogo (sin filtros) tiene
+    todas las palabras de la consulta.
+
     1. Si la consulta es un código exacto: solo ese producto. Un código no
        tiene "significado", la semántica solo metería ruido.
-    2. Los que tienen todas las palabras van primero, en el orden del texto:
-       ahí la búsqueda por texto es casi perfecta ("tubo 3/4").
-    3. Detrás, RRF entre la semántica y los del texto muy parecidos
-       (errores de tipeo). Si no hubo paso 2, esto es todo el resultado
-       (descripciones como "para proteger las manos").
+    2. Si la consulta nombra un producto que existe ("tubo 3/4"): solo la
+       búsqueda por texto. Primero los que tienen todas las palabras y detrás
+       los muy parecidos. La semántica no entra: con un filtro ("tubo 3/4" en
+       Cerrajería) traería lo "menos malo" del grupo (candados).
+    3. Si no (descripciones y errores de tipeo): RRF entre la semántica y los
+       del texto muy parecidos ("para proteger las manos", "candao forte").
     """
     por_codigo = [p["id"] for p in texto if p["es_codigo"]]
     if por_codigo:
@@ -228,8 +251,15 @@ def ordenar_hibrido(
         for p in texto
         if not p["todas_palabras"] and p["parecido"] >= UMBRAL_TIPEO
     ]
-    mezcla = fusionar_rrf([parecidos, [p["id"] for p in semantica]])
-    return exactos + [ident for ident in mezcla if ident not in exactos]
+    if nombra_producto:
+        return exactos + parecidos
+    return fusionar_rrf([exactos + parecidos, [p["id"] for p in semantica]])
+
+
+def nombra_producto(conexion: psycopg.Connection, parametros: dict[str, Any]) -> bool:
+    """¿La consulta nombra un producto de todo el catálogo, sin filtros?"""
+    fila = conexion.execute(SQL_NOMBRA_PRODUCTO, parametros).fetchone()
+    return bool(fila and fila[0])
 
 
 def buscar_hibrida(
@@ -242,15 +272,28 @@ def buscar_hibrida(
     """Búsqueda por texto + semántica. El orden lo decide ordenar_hibrido."""
     texto = buscar_productos(conexion, consulta, CANDIDATOS, grupo_id, marca_id)
 
-    # Si es un código exacto no hace falta el modelo: se ahorra ese trabajo.
     if any(p["es_codigo"] for p in texto.productos):
-        semantica = []
+        nombra = True
+    elif grupo_id is None and marca_id is None:
+        # Sin filtros, los resultados del texto ya son de todo el catálogo.
+        nombra = any(p["todas_palabras"] for p in texto.productos)
     else:
-        semantica = buscar_semantica(
+        # Con filtros hay que preguntar por todo el catálogo: una consulta más.
+        nombra = nombra_producto(
+            conexion, {"texto": texto.consulta, "codigo": consulta.strip().upper()}
+        )
+
+    # Si la consulta nombra un producto, la semántica no se usa: se ahorra
+    # el trabajo del modelo.
+    semantica = (
+        []
+        if nombra
+        else buscar_semantica(
             conexion, consulta, CANDIDATOS, grupo_id, marca_id
         ).productos
+    )
 
-    orden = ordenar_hibrido(texto.productos, semantica)
+    orden = ordenar_hibrido(texto.productos, semantica, nombra)
     por_id = {p["id"]: p for p in semantica + texto.productos}
     productos = [por_id[ident] for ident in orden[:limite]]
     return ResultadoBusqueda(consulta=texto.consulta, productos=productos)
