@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { buscarProductos } from './api.js'
+import { useEffect, useRef, useState } from 'react'
+import { buscarProductos, listarGrupos, listarMarcas } from './api.js'
+import Filtros from './components/Filtros.jsx'
 import TarjetaProducto from './components/TarjetaProducto.jsx'
 
 // Página principal del vendedor. Mobile-first: las clases sin prefijo son para
@@ -11,20 +12,77 @@ function App() {
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState(null)
 
-  async function buscar(evento) {
-    evento.preventDefault() // que el formulario no recargue la página
-    const texto = consulta.trim()
-    if (!texto) return
+  // Filtros. '' = todos.
+  const [grupos, setGrupos] = useState([])
+  const [marcas, setMarcas] = useState([])
+  const [grupoId, setGrupoId] = useState('')
+  const [marcaId, setMarcaId] = useState('')
 
+  // El texto de la última búsqueda hecha, para repetirla al cambiar un filtro.
+  const [textoBuscado, setTextoBuscado] = useState('')
+
+  // useRef guarda un valor que sobrevive entre renders sin redibujar la página.
+  // Numera las búsquedas: si llegan respuestas fuera de orden (el vendedor
+  // cambió el filtro dos veces rápido), solo se muestra la de la última.
+  const ultimaBusqueda = useRef(0)
+
+  // useEffect(función, [dependencias]): corre la función después de dibujar la
+  // página, y otra vez cada vez que cambia algo de la lista.
+  // [] vacío = solo una vez, al abrir la página: cargar los grupos.
+  useEffect(() => {
+    listarGrupos()
+      .then(setGrupos)
+      .catch(() => setGrupos([])) // sin grupos el buscador igual funciona
+  }, [])
+
+  // Cada vez que cambia el grupo: cargar sus marcas.
+  useEffect(() => {
+    let vigente = true
+    listarMarcas(grupoId)
+      .then((lista) => vigente && setMarcas(lista))
+      .catch(() => vigente && setMarcas([]))
+    // La función que se devuelve corre antes del siguiente cambio de grupo:
+    // marca esta carga como vieja para que no pise a la nueva.
+    return () => {
+      vigente = false
+    }
+  }, [grupoId])
+
+  async function ejecutarBusqueda(texto, filtros) {
+    const numero = ++ultimaBusqueda.current
     setCargando(true)
     setError(null)
     try {
-      setRespuesta(await buscarProductos(texto))
+      const datos = await buscarProductos(texto, filtros)
+      if (numero === ultimaBusqueda.current) setRespuesta(datos)
     } catch {
-      setError('No se pudo conectar con la API. ¿Está encendida?')
+      if (numero === ultimaBusqueda.current) {
+        setError('No se pudo conectar con la API. ¿Está encendida?')
+      }
     } finally {
-      setCargando(false) // finally: se ejecuta tanto si salió bien como si no
+      // finally: se ejecuta tanto si salió bien como si no.
+      if (numero === ultimaBusqueda.current) setCargando(false)
     }
+  }
+
+  function buscar(evento) {
+    evento.preventDefault() // que el formulario no recargue la página
+    const texto = consulta.trim()
+    if (!texto) return
+    setTextoBuscado(texto)
+    ejecutarBusqueda(texto, { grupoId, marcaId })
+  }
+
+  function cambiarGrupo(nuevoGrupoId) {
+    setGrupoId(nuevoGrupoId)
+    setMarcaId('') // la marca elegida quizá no exista en el nuevo grupo
+    // Si ya había una búsqueda en pantalla, se repite con el filtro nuevo.
+    if (textoBuscado) ejecutarBusqueda(textoBuscado, { grupoId: nuevoGrupoId, marcaId: '' })
+  }
+
+  function cambiarMarca(nuevaMarcaId) {
+    setMarcaId(nuevaMarcaId)
+    if (textoBuscado) ejecutarBusqueda(textoBuscado, { grupoId, marcaId: nuevaMarcaId })
   }
 
   return (
@@ -56,6 +114,15 @@ function App() {
           </button>
         </form>
 
+        <Filtros
+          grupos={grupos}
+          marcas={marcas}
+          grupoId={grupoId}
+          marcaId={marcaId}
+          onCambiarGrupo={cambiarGrupo}
+          onCambiarMarca={cambiarMarca}
+        />
+
         <section className="mt-4" aria-live="polite">
           {cargando && <p className="text-slate-500">Buscando…</p>}
 
@@ -63,7 +130,8 @@ function App() {
 
           {!cargando && !error && respuesta?.resultados.length === 0 && (
             <p className="text-slate-500">
-              No encontré productos para “{respuesta.consulta}”.
+              No encontré productos para “{respuesta.consulta}”
+              {(grupoId || marcaId) && ' con estos filtros'}.
             </p>
           )}
 

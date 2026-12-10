@@ -3,13 +3,30 @@
 // import.meta.env trae las variables VITE_ del archivo .env.local.
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
-// Devuelve { consulta, resultados: [{ id, codigo, nombre, imagen_url, grupo, marca }] }.
-export async function buscarProductos(consulta) {
+// Hace un GET a la API y devuelve el JSON. Lanza un error si algo falla.
+async function pedir(ruta, parametros = {}) {
+  // Los filtros vacíos ('' = "todos") no se mandan.
+  const limpios = Object.entries(parametros).filter(([, valor]) => valor !== '')
   // URLSearchParams arma "?q=tubo+de+3%2F4": codifica espacios, "/" y tildes.
-  const parametros = new URLSearchParams({ q: consulta })
-  const respuesta = await fetch(`${API_URL}/buscar?${parametros}`)
+  const consulta = new URLSearchParams(limpios)
+  const respuesta = await fetch(`${API_URL}${ruta}?${consulta}`)
   if (!respuesta.ok) {
     throw new Error(`La API respondió ${respuesta.status}`)
   }
   return respuesta.json()
+}
+
+// { consulta, resultados: [{ id, codigo, nombre, imagen_url, grupo, marca }] }
+export function buscarProductos(consulta, { grupoId = '', marcaId = '' } = {}) {
+  return pedir('/buscar', { q: consulta, grupo_id: grupoId, marca_id: marcaId })
+}
+
+// [{ id, nombre, imagen_url, cantidad }]
+export function listarGrupos() {
+  return pedir('/grupos')
+}
+
+// [{ id, nombre, cantidad }]: solo las marcas del grupo, si se indica.
+export function listarMarcas(grupoId = '') {
+  return pedir('/marcas', { grupo_id: grupoId })
 }
