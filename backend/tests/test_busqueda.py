@@ -139,6 +139,7 @@ PRODUCTO = {
     "codigo": "M2537",
     "nombre": 'Tubo PVC SAP 3/4" x 5M Pavco',
     "imagen_url": None,
+    "imagen_grande_url": None,
     "grupo": "Tubería y gasfitería",
     "marca": "Pavco",
 }

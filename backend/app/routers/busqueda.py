@@ -13,12 +13,14 @@ router = APIRouter(tags=["búsqueda"])
 
 
 class ProductoResultado(BaseModel):
-    """Lo que necesita una tarjeta: imagen, código y nombre (y grupo y marca)."""
+    """Lo que necesitan la tarjeta y el detalle: imágenes, código, nombre,
+    grupo y marca. Sin otra llamada a la API para abrir el detalle."""
 
     id: int
     codigo: str
     nombre: str
-    imagen_url: str | None
+    imagen_url: str | None  # miniatura, para la tarjeta
+    imagen_grande_url: str | None  # grande, para el detalle con zoom
     grupo: str
     marca: str | None
 

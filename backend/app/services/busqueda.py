@@ -54,6 +54,7 @@ select
     coalesce(p.codigo_sayge, p.codigo_taqini) as codigo,
     p.nombre_mostrar as nombre,
     coalesce(p.imagen_miniatura_url, g.imagen_generica_url) as imagen_url,
+    coalesce(p.imagen_url, g.imagen_generica_url) as imagen_grande_url,
     g.nombre as grupo,
     m.nombre as marca,
     -- coalesce: codigo_sayge suele ser NULL, y NULL no es ni true ni false.
@@ -95,6 +96,7 @@ select
     coalesce(p.codigo_sayge, p.codigo_taqini) as codigo,
     p.nombre_mostrar as nombre,
     coalesce(p.imagen_miniatura_url, g.imagen_generica_url) as imagen_url,
+    coalesce(p.imagen_url, g.imagen_generica_url) as imagen_grande_url,
     g.nombre as grupo,
     m.nombre as marca,
     false as es_codigo,

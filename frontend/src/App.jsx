@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { buscarProductos, listarGrupos, listarMarcas } from './api.js'
+import DetalleProducto from './components/DetalleProducto.jsx'
 import Filtros from './components/Filtros.jsx'
 import TarjetaProducto from './components/TarjetaProducto.jsx'
 
@@ -17,6 +18,9 @@ function App() {
   const [marcas, setMarcas] = useState([])
   const [grupoId, setGrupoId] = useState('')
   const [marcaId, setMarcaId] = useState('')
+
+  // El producto abierto en el detalle (null = ninguno).
+  const [abierto, setAbierto] = useState(null)
 
   // El texto de la última búsqueda hecha, para repetirla al cambiar un filtro.
   const [textoBuscado, setTextoBuscado] = useState('')
@@ -140,12 +144,17 @@ function App() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {respuesta.resultados.map((producto) => (
                 // key: React la usa para saber qué tarjeta es cuál al actualizar.
-                <TarjetaProducto key={producto.id} producto={producto} />
+                <TarjetaProducto key={producto.id} producto={producto} onAbrir={setAbierto} />
               ))}
             </div>
           )}
         </section>
       </main>
+
+      {/* key: al abrir otro producto, el detalle empieza de cero (sin zoom). */}
+      {abierto && (
+        <DetalleProducto key={abierto.id} producto={abierto} onCerrar={() => setAbierto(null)} />
+      )}
     </div>
   )
 }
