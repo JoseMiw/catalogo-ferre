@@ -1,0 +1,9 @@
+/* Tailwind v4: esta línea trae todas las clases (flex, p-4, text-lg...). */
+@import "tailwindcss";
+
+/* Colores propios. Cada --color-X crea clases como bg-X, text-X, border-X.
+   Si se cambian aquí, cambia toda la app. */
+@theme {
+  --color-primario: #2c5aa0; /* azul: encabezado, botones, foco */
+  --color-primario-claro: #dbe6f6; /* fondo suave del foco */
+}
