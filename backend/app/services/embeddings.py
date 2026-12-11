@@ -1,9 +1,9 @@
 """Convierte textos en embeddings: listas de 384 números que representan su
 significado. Textos con significado parecido dan números parecidos.
 
-Usa el modelo directamente con onnxruntime + sentencepiece (antes: fastembed).
-Da exactamente los mismos vectores con ~270 MB menos de memoria, para caber en
-los 512 MB del plan gratis de Render.
+Usa el modelo directamente con onnxruntime + sentencepiece (antes: fastembed),
+en su versión cuantizada a 8 bits. Así cabe en los 512 MB del plan gratis de
+Render (con el de 32 bits, solo cargarlo llegaba a ~490 MB).
 
 Los archivos del modelo se descargan con scripts/descargar_modelo.py.
 """
@@ -24,7 +24,7 @@ DIMENSIONES = 384
 CARPETA_MODELO = Path(
     os.environ.get("MODELO_DIR", Path(__file__).resolve().parents[3] / "modelo")
 )
-ARCHIVO_ONNX = "model_optimized.onnx"
+ARCHIVO_ONNX = "model_quantized.onnx"
 ARCHIVO_TOKENIZADOR = "sentencepiece.bpe.model"
 
 # El modelo lee como máximo 128 piezas, contando las 2 marcas de inicio y fin.

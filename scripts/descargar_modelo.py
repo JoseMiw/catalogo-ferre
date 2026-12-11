@@ -1,4 +1,4 @@
-"""Descarga los 2 archivos del modelo de IA a la carpeta modelo/ (~240 MB).
+"""Descarga los 2 archivos del modelo de IA a la carpeta modelo/ (~125 MB).
 
 Se corre una vez en tu PC y en Render durante el build. Las versiones están
 fijadas (commit + huella sha256): siempre es exactamente el mismo modelo, y si
@@ -17,15 +17,19 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 CARPETA = Path(os.environ.get("MODELO_DIR", RAIZ / "modelo"))
 
-# (repositorio en Hugging Face, commit, archivo, tamaño en bytes, sha256)
+# (repositorio en Hugging Face, commit, ruta en el repositorio, tamaño en
+# bytes, sha256). Se guarda en modelo/ solo con el nombre del archivo.
 ARCHIVOS = [
     (
-        # El modelo en formato ONNX (el mismo que usaba fastembed).
-        "Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q",
-        "faf4aa4225822f3bc6376869cb1164e8e3feedd0",
-        "model_optimized.onnx",
-        235_052_644,
-        "634d0f66c29dc934c8fa72b8a4fe91dd4d420a22f1d82a241058d4316e659a99",
+        # El modelo en formato ONNX, cuantizado a 8 bits: sus números se guardan
+        # con menos precisión. Ocupa la mitad y al cargarse llega a ~280 MB de
+        # memoria en vez de ~490 MB: sin esto no cabe en los 512 MB de Render.
+        # Sus vectores se parecen 99.8% a los del modelo de 32 bits.
+        "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+        "2c4055b12046f11709e9df2c122e59ffbdc2f900",
+        "onnx/model_quantized.onnx",
+        118_308_126,
+        "66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc",
     ),
     (
         # El tokenizador original del modelo (sentencepiece).
@@ -49,7 +53,10 @@ def huella(ruta: Path) -> str:
 
 def main() -> None:
     CARPETA.mkdir(parents=True, exist_ok=True)
-    for repositorio, commit, nombre, tamano, sha256 in ARCHIVOS:
+    for repositorio, commit, ruta, tamano, sha256 in ARCHIVOS:
+        nombre = Path(
+            ruta
+        ).name  # "onnx/model_quantized.onnx" -> "model_quantized.onnx"
         destino = CARPETA / nombre
         # Si ya está, basta comparar el tamaño (instantáneo): la huella ya se
         # revisó al descargarlo. Importa en Render, que corre esto al arrancar
@@ -58,7 +65,7 @@ def main() -> None:
             print(f"{nombre}: ya está descargado.")
             continue
 
-        url = f"https://huggingface.co/{repositorio}/resolve/{commit}/{nombre}"
+        url = f"https://huggingface.co/{repositorio}/resolve/{commit}/{ruta}"
         print(f"{nombre}: descargando...")
         temporal = destino.with_suffix(".parcial")
         urllib.request.urlretrieve(url, temporal)
