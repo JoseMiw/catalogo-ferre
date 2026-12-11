@@ -150,7 +150,7 @@ La búsqueda combina texto normalizado (exacta, rápida, entiende medidas y abre
 
 1. **Normalizar la consulta y los nombres.** Minúsculas, sin tildes, espacios simples. Medidas unificadas: `3/4''`, `3/4"`, `¾`, `0.75"` y "tres cuartos" → `3/4`. Abreviaturas expandidas (`torn` → tornillo) y sinónimos llevados al término canónico (empalme → unión).
 2. **Búsqueda por texto.** Full-text de PostgreSQL sobre `texto_normalizado`, más `pg_trgm` para tolerar errores de tipeo ("tuvo pbc" → tubo pvc). Si la consulta es un código exacto, ese producto va primero.
-3. **Búsqueda semántica.** La consulta se convierte en un vector con un modelo multilingüe de fastembed (384 dimensiones) y se compara por distancia coseno con los vectores de los productos.
+3. **Búsqueda semántica.** La consulta se convierte en un vector con un modelo multilingüe (paraphrase-multilingual-MiniLM-L12-v2, 384 dimensiones, cuantizado a 8 bits) que corre con onnxruntime + sentencepiece y se compara por distancia coseno con los vectores de los productos.
 4. **Combinar.** Los dos rankings se unen con Reciprocal Rank Fusion (RRF): suma puntajes según la posición en cada lista, sin calibrar escalas distintas.
 5. **Filtrar.** Grupo y marca se aplican sobre el resultado combinado.
 
@@ -165,7 +165,7 @@ Tres piezas desplegadas por separado (frontend en Vercel, API en Render, datos e
 ```mermaid
 flowchart LR
     U["Celular o tablet<br/>vendedor o admin"] -->|HTTPS| F["Frontend · Vercel<br/>React + Tailwind"]
-    F -->|JSON| A["API · Render<br/>FastAPI + fastembed"]
+    F -->|JSON| A["API · Render<br/>FastAPI + onnxruntime"]
     A -->|SQL| PG
     PC["PC del admin<br/>importador + embeddings"] -->|carga datos| PG
     subgraph S["Supabase"]
@@ -179,7 +179,7 @@ El vendedor busca desde el navegador; el frontend llama a la API, que vectoriza 
 | Componente | Tecnología | Plan |
 | --- | --- | --- |
 | Frontend | React + Tailwind, Web Speech API para voz | Vercel gratis |
-| API | Python 3.14 + FastAPI, fastembed con el modelo incluido en la imagen Docker | Render gratis (512 MB, 0.1 CPU) |
+| API | Python 3.14 + FastAPI, onnxruntime + sentencepiece; el modelo se descarga en el build (`scripts/descargar_modelo.py`), sin Docker | Render gratis (512 MB, 0.1 CPU) |
 | Base de datos | PostgreSQL + pgvector + pg_trgm | Supabase gratis (500 MB) |
 | Imágenes | Supabase Storage, WebP en dos tamaños | Supabase gratis (1 GB) |
 | CI | GitHub Actions: tests y lint en cada push | Gratis |
@@ -210,6 +210,7 @@ El diseño está cerrado salvo los códigos de SAYGE, que no bloquean el desarro
 | Código de Taqini hasta tener el de SAYGE | Permite avanzar sin esperar; el cambio es una carga de equivalencias |
 | Búsqueda híbrida, no text-to-SQL | Más rápida, barata y segura para un catálogo |
 | Embeddings calculados fuera de Render | 0.1 CPU del plan gratis no alcanza para 5,000 productos |
+| Modelo cuantizado a 8 bits, sin fastembed | Con fastembed la API llegaba a ~680 MB y con el modelo de 32 bits el pico al cargar era ~490 MB; el plan gratis da 512 MB. Cuantizado, el pico es ~360 MB y la búsqueda sigue en 28/30 |
 
 **Pendientes.**
 
