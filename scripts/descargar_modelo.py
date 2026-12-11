@@ -17,13 +17,14 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 CARPETA = Path(os.environ.get("MODELO_DIR", RAIZ / "modelo"))
 
-# (repositorio en Hugging Face, commit, archivo, sha256)
+# (repositorio en Hugging Face, commit, archivo, tamaño en bytes, sha256)
 ARCHIVOS = [
     (
         # El modelo en formato ONNX (el mismo que usaba fastembed).
         "Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q",
         "faf4aa4225822f3bc6376869cb1164e8e3feedd0",
         "model_optimized.onnx",
+        235_052_644,
         "634d0f66c29dc934c8fa72b8a4fe91dd4d420a22f1d82a241058d4316e659a99",
     ),
     (
@@ -31,6 +32,7 @@ ARCHIVOS = [
         "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
         "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
         "sentencepiece.bpe.model",
+        5_069_051,
         "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
     ),
 ]
@@ -47,9 +49,12 @@ def huella(ruta: Path) -> str:
 
 def main() -> None:
     CARPETA.mkdir(parents=True, exist_ok=True)
-    for repositorio, commit, nombre, sha256 in ARCHIVOS:
+    for repositorio, commit, nombre, tamano, sha256 in ARCHIVOS:
         destino = CARPETA / nombre
-        if destino.exists() and huella(destino) == sha256:
+        # Si ya está, basta comparar el tamaño (instantáneo): la huella ya se
+        # revisó al descargarlo. Importa en Render, que corre esto al arrancar
+        # con solo 0.1 de CPU.
+        if destino.exists() and destino.stat().st_size == tamano:
             print(f"{nombre}: ya está descargado.")
             continue
 

@@ -1,0 +1,27 @@
+# Receta de la API en Render (Blueprint). Render la lee al crear el servicio
+# con "New → Blueprint" y vuelve a desplegar en cada push a main.
+# Documentación: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: catalogo-ferre-api
+    runtime: python # la versión sale del archivo .python-version (3.14)
+    plan: free # 512 MB de memoria, 0.1 CPU; se apaga tras 15 min sin visitas
+    region: virginia # la misma región que Supabase. No se puede cambiar después.
+
+    # Build: instala las librerías y descarga el modelo de IA (~240 MB).
+    buildCommand: pip install -r backend/requirements.txt && python scripts/descargar_modelo.py
+
+    # Start: vuelve a pasar por el script (si el modelo ya está, no hace nada;
+    # si no quedó del build, lo descarga) y arranca la API en el puerto de Render.
+    startCommand: python scripts/descargar_modelo.py && uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT
+
+    # Render llama a /salud para saber si la API está viva.
+    healthCheckPath: /salud
+
+    envVars:
+      # sync: false = el valor NO está en el repo. Render lo pide al crear el
+      # servicio y se guarda solo en Render (la contraseña nunca va a GitHub).
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGENES # la dirección del frontend en Vercel
+        sync: false
