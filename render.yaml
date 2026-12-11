@@ -25,3 +25,7 @@ services:
         sync: false
       - key: CORS_ORIGENES # la dirección del frontend en Vercel
         sync: false
+      - key: SUPABASE_URL # para verificar el login del admin
+        sync: false
+      - key: ADMIN_EMAIL # el único correo que puede entrar al panel
+        sync: false

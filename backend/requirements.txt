@@ -4,5 +4,6 @@ numpy
 onnxruntime
 openpyxl
 psycopg[binary,pool]
+pyjwt[crypto]
 python-dotenv
 sentencepiece
