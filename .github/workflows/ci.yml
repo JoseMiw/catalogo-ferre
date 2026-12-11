@@ -1,0 +1,71 @@
+# Integración continua: en cada push a main (y en cada pull request) GitHub
+# corre los tests y revisores en sus servidores. Si algo falla, el commit
+# aparece con una ✗ roja en GitHub; si todo pasa, con un ✓ verde.
+# No usa la base de datos ni el modelo de IA: no hace falta ninguna clave.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Solo puede leer el repo (no escribir): lo mínimo necesario.
+permissions:
+  contents: read
+
+jobs:
+  # Los dos trabajos corren en paralelo, cada uno en una máquina Linux nueva.
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          # Guarda las librerías descargadas entre ejecuciones (fastembed es
+          # pesado). Se renueva si cambia alguno de estos archivos.
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            backend/requirements.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Revisar el código (ruff)
+        run: ruff check .
+
+      - name: Revisar el formato (ruff)
+        run: ruff format --check .
+
+      - name: Tests (pytest)
+        run: pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # npm ci instala exactamente las versiones de package-lock.json.
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Revisar el código (oxlint)
+        run: npm run lint
+
+      - name: Compilar (build)
+        run: npm run build
