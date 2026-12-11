@@ -231,3 +231,5 @@ data/
 # Frontend
 node_modules/
 dist/
+# Modelo de IA (~240 MB): se descarga con scripts/descargar_modelo.py
+modelo/

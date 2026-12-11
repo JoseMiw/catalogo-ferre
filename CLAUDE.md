@@ -30,7 +30,7 @@ Reglas de trabajo (obligatorias):
 |---|---|
 | Backend | Python 3.14 + FastAPI |
 | Base de datos | PostgreSQL en Supabase, con `pgvector` y `pg_trgm` |
-| IA | Embeddings multilingües con `fastembed` (384 dimensiones), sin PyTorch |
+| IA | Embeddings multilingües (384 dimensiones) con `onnxruntime` + `sentencepiece`, sin PyTorch ni `fastembed` (para caber en 512 MB) |
 | Frontend | React + Tailwind, mobile-first (Node.js 24) |
 | Imágenes | Supabase Storage, WebP en dos tamaños (miniatura y grande) |
 | Deploy | Vercel (frontend), Render (API) |

@@ -1,6 +1,8 @@
 # Librerías que necesita la API en producción (Render).
 fastapi[standard]
-fastembed
+numpy
+onnxruntime
 openpyxl
 psycopg[binary,pool]
 python-dotenv
+sentencepiece

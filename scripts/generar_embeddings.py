@@ -1,7 +1,7 @@
 """Calcula los embeddings de los productos que no lo tienen (embedding NULL).
 
-Se corre en local, nunca en Render. La primera vez descarga el modelo (~220 MB)
-y lo guarda en caché.
+Se corre en local, nunca en Render. Antes, una sola vez, descarga el modelo:
+    py scripts/descargar_modelo.py
 
 Uso:
     py scripts/generar_embeddings.py

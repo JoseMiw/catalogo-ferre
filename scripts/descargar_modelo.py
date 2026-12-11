@@ -1,0 +1,68 @@
+"""Descarga los 2 archivos del modelo de IA a la carpeta modelo/ (~240 MB).
+
+Se corre una vez en tu PC y en Render durante el build. Las versiones están
+fijadas (commit + huella sha256): siempre es exactamente el mismo modelo, y si
+un archivo llega corrupto o distinto, el script falla en vez de usarlo.
+
+Uso:
+    py scripts/descargar_modelo.py
+"""
+
+import hashlib
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+CARPETA = Path(os.environ.get("MODELO_DIR", RAIZ / "modelo"))
+
+# (repositorio en Hugging Face, commit, archivo, sha256)
+ARCHIVOS = [
+    (
+        # El modelo en formato ONNX (el mismo que usaba fastembed).
+        "Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q",
+        "faf4aa4225822f3bc6376869cb1164e8e3feedd0",
+        "model_optimized.onnx",
+        "634d0f66c29dc934c8fa72b8a4fe91dd4d420a22f1d82a241058d4316e659a99",
+    ),
+    (
+        # El tokenizador original del modelo (sentencepiece).
+        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+        "sentencepiece.bpe.model",
+        "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+    ),
+]
+
+
+def huella(ruta: Path) -> str:
+    """sha256 del archivo, leído por partes para no cargarlo entero en memoria."""
+    calculo = hashlib.sha256()
+    with ruta.open("rb") as archivo:
+        while parte := archivo.read(1024 * 1024):  # de 1 MB en 1 MB
+            calculo.update(parte)
+    return calculo.hexdigest()
+
+
+def main() -> None:
+    CARPETA.mkdir(parents=True, exist_ok=True)
+    for repositorio, commit, nombre, sha256 in ARCHIVOS:
+        destino = CARPETA / nombre
+        if destino.exists() and huella(destino) == sha256:
+            print(f"{nombre}: ya está descargado.")
+            continue
+
+        url = f"https://huggingface.co/{repositorio}/resolve/{commit}/{nombre}"
+        print(f"{nombre}: descargando...")
+        temporal = destino.with_suffix(".parcial")
+        urllib.request.urlretrieve(url, temporal)
+        if huella(temporal) != sha256:
+            temporal.unlink()
+            sys.exit(f"{nombre}: la huella no coincide; no se usa el archivo.")
+        temporal.replace(destino)  # recién al final: nunca queda uno a medias
+        print(f"{nombre}: listo.")
+
+
+if __name__ == "__main__":
+    main()
