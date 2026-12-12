@@ -9,6 +9,7 @@ transacción y al final la deshace (rollback), como si nunca hubiera pasado.
 
 import os
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -52,6 +53,30 @@ def ruta_reglas_grupos() -> Path:
     return Path(os.environ.get("GRUPOS_JSON") or GRUPOS_DEMO)
 
 
+# [T]: "cualquier tipo". Así la función devuelve lo mismo que devuelva el
+# lector que se le pase (productos, equivalencias...).
+def leer_archivo_subido[T](nombre: str, datos: bytes, leer: Callable[[Path], T]) -> T:
+    """Valida un archivo subido y lo lee con `leer`, que recibe una ruta.
+
+    Los lectores trabajan con rutas: el archivo se guarda un momento en una
+    carpeta temporal, que se borra sola (con todo adentro) al salir del "with".
+    """
+    extension = Path(nombre).suffix.lower()
+    if extension not in EXTENSIONES:
+        raise ArchivoInvalido("Sube el archivo en .xlsx o .csv.")
+    if len(datos) > TAMANO_MAXIMO:
+        raise ArchivoInvalido("El archivo pesa más de 5 MB.")
+    with tempfile.TemporaryDirectory() as carpeta:
+        ruta = Path(carpeta) / f"subido{extension}"
+        ruta.write_bytes(datos)
+        try:
+            return leer(ruta)
+        except ValueError as error:  # ej. no encontró los encabezados
+            raise ArchivoInvalido(str(error)) from error
+        except Exception as error:  # Excel dañado, CSV con otra codificación...
+            raise ArchivoInvalido("No se pudo leer el archivo.") from error
+
+
 def contar_sin_embedding(conexion: psycopg.Connection) -> int:
     fila = conexion.execute(
         "select count(*) from producto where embedding is null"
@@ -63,23 +88,7 @@ def importar_archivo(
     conexion: psycopg.Connection, nombre: str, datos: bytes, confirmar: bool
 ) -> ResumenImportacion:
     """Lee el archivo, prepara los productos y los guarda (o solo revisa)."""
-    extension = Path(nombre).suffix.lower()
-    if extension not in EXTENSIONES:
-        raise ArchivoInvalido("Sube el archivo de productos en .xlsx o .csv.")
-    if len(datos) > TAMANO_MAXIMO:
-        raise ArchivoInvalido("El archivo pesa más de 5 MB.")
-
-    # El lector trabaja con rutas: se guarda el archivo un momento en una carpeta
-    # temporal, que se borra sola (con todo adentro) al salir del "with".
-    with tempfile.TemporaryDirectory() as carpeta:
-        ruta = Path(carpeta) / f"subido{extension}"
-        ruta.write_bytes(datos)
-        try:
-            lectura = leer_productos(ruta)
-        except ValueError as error:  # ej. no encontró los encabezados
-            raise ArchivoInvalido(str(error)) from error
-        except Exception as error:  # Excel dañado, CSV con otra codificación...
-            raise ArchivoInvalido("No se pudo leer el archivo.") from error
+    lectura = leer_archivo_subido(nombre, datos, leer_productos)
 
     reglas = cargar_reglas(conexion, ruta_reglas_grupos(), leer_palabras_proveedor())
     productos = [preparar_producto(fila, reglas) for fila in lectura.filas]

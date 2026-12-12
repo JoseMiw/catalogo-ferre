@@ -144,7 +144,7 @@ def test_excel_tambien_se_importa(
 @pytest.mark.parametrize(
     ("nombre", "datos", "mensaje"),
     [
-        ("foto.jpg", b"...", "Sube el archivo de productos en .xlsx o .csv."),
+        ("foto.jpg", b"...", "Sube el archivo en .xlsx o .csv."),
         ("export.csv", b"a,b,c\n1,2,3\n", "No se encontró la fila de encabezados"),
         ("export.xlsx", b"esto no es un Excel", "No se pudo leer el archivo."),
     ],

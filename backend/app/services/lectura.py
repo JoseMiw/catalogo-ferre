@@ -43,7 +43,7 @@ class ResultadoLectura:
     errores: list[ErrorFila] = field(default_factory=list)
 
 
-def _celda_a_texto(valor: object) -> str:
+def celda_a_texto(valor: object) -> str:
     """Convierte una celda a texto. Un número entero no lleva ".0"."""
     if valor is None:
         return ""
@@ -73,7 +73,7 @@ def _buscar_encabezado(filas: Sequence[Sequence[object]]) -> tuple[int, dict[str
     for indice, fila in enumerate(filas[:FILAS_PARA_BUSCAR_ENCABEZADO]):
         posiciones: dict[str, int] = {}
         for columna, valor in enumerate(fila):
-            nombre = quitar_tildes(_celda_a_texto(valor).lower())
+            nombre = quitar_tildes(celda_a_texto(valor).lower())
             if nombre in COLUMNAS_PERMITIDAS and nombre not in posiciones:
                 posiciones[nombre] = columna
         if COLUMNAS_OBLIGATORIAS.issubset(posiciones):
@@ -85,20 +85,22 @@ def _valor(fila: Sequence[object], posicion: int | None) -> str:
     """El texto de una columna, o "" si no existe o la fila es más corta."""
     if posicion is None or posicion >= len(fila):
         return ""
-    return _celda_a_texto(fila[posicion])
+    return celda_a_texto(fila[posicion])
+
+
+def leer_filas(ruta: Path) -> Sequence[Sequence[object]]:
+    """Todas las filas de un .csv o .xlsx, tal cual (sin interpretar)."""
+    extension = ruta.suffix.lower()
+    if extension == ".csv":
+        return _filas_csv(ruta)
+    if extension == ".xlsx":
+        return _filas_excel(ruta)
+    raise ValueError(f"Formato no soportado: {extension} (usa .csv o .xlsx).")
 
 
 def leer_productos(ruta: Path) -> ResultadoLectura:
     """Lee un .csv o .xlsx y separa las filas válidas de las que tienen errores."""
-    extension = ruta.suffix.lower()
-    filas: Sequence[Sequence[object]]
-    if extension == ".csv":
-        filas = _filas_csv(ruta)
-    elif extension == ".xlsx":
-        filas = _filas_excel(ruta)
-    else:
-        raise ValueError(f"Formato no soportado: {extension} (usa .csv o .xlsx).")
-
+    filas = leer_filas(ruta)
     indice_encabezado, posiciones = _buscar_encabezado(filas)
     resultado = ResultadoLectura()
     codigos_vistos: dict[str, int] = {}  # código -> fila donde apareció primero

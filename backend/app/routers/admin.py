@@ -4,12 +4,12 @@ from typing import Annotated
 
 import httpx
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel
 
 from app.autenticacion import admin_actual
 from app.db import obtener_conexion
-from app.services import imagenes, importar_archivo
+from app.services import equivalencias, imagenes, importar_archivo
 
 # prefix: todas las rutas de este archivo empiezan con /admin.
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -40,6 +40,15 @@ class ResumenImportacion(BaseModel):
     nuevas: int
     actualizadas: int
     sin_embedding: int
+    errores: list[FilaConError]
+
+
+class ResumenEquivalencias(BaseModel):
+    confirmado: bool
+    nuevas: int  # productos que no tenían código SAYGE
+    cambian: int  # tenían otro código SAYGE
+    sin_cambio: int
+    sin_codigo: int  # filas con codigo_sayge vacío: se ignoran
     errores: list[FilaConError]
 
 
@@ -101,6 +110,48 @@ def importar(
         nuevas=resumen.nuevas,
         actualizadas=resumen.actualizadas,
         sin_embedding=resumen.sin_embedding,
+        errores=[
+            FilaConError(fila=e.numero_fila, motivo=e.motivo) for e in resumen.errores
+        ],
+    )
+
+
+@router.get("/equivalencias/plantilla")
+def plantilla_equivalencias(email: Admin, conexion: Conexion) -> Response:
+    """Excel con todos los productos para ir llenando su código SAYGE."""
+    return Response(
+        content=equivalencias.generar_plantilla(conexion),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        # attachment: el navegador lo descarga en vez de intentar abrirlo.
+        headers={"Content-Disposition": 'attachment; filename="plantilla_sayge.xlsx"'},
+    )
+
+
+@router.post("/equivalencias")
+def cargar_equivalencias(
+    archivo: UploadFile,
+    email: Admin,
+    conexion: Conexion,
+    confirmar: Annotated[bool, Query()] = False,
+) -> ResumenEquivalencias:
+    """Carga códigos SAYGE (columnas codigo_taqini y codigo_sayge).
+
+    Con confirmar=false solo revisa. Las filas sin código SAYGE se ignoran.
+    """
+    datos = archivo.file.read(importar_archivo.TAMANO_MAXIMO + 1)
+    try:
+        lectura = importar_archivo.leer_archivo_subido(
+            archivo.filename or "", datos, equivalencias.leer_equivalencias
+        )
+    except importar_archivo.ArchivoInvalido as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    resumen = equivalencias.aplicar_equivalencias(conexion, lectura, confirmar)
+    return ResumenEquivalencias(
+        confirmado=resumen.confirmado,
+        nuevas=resumen.nuevas,
+        cambian=resumen.cambian,
+        sin_cambio=resumen.sin_cambio,
+        sin_codigo=resumen.sin_codigo,
         errores=[
             FilaConError(fila=e.numero_fila, motivo=e.motivo) for e in resumen.errores
         ],
