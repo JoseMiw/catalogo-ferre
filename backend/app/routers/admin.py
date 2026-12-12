@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from app.autenticacion import admin_actual
 from app.db import obtener_conexion
-from app.services import equivalencias, imagenes, importar_archivo
+from app.services import equivalencias, imagenes, importar_archivo, vitrina
 
 # prefix: todas las rutas de este archivo empiezan con /admin.
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -50,6 +50,10 @@ class ResumenEquivalencias(BaseModel):
     sin_cambio: int
     sin_codigo: int  # filas con codigo_sayge vacío: se ignoran
     errores: list[FilaConError]
+
+
+class SeleccionVitrina(BaseModel):
+    ids: list[int]  # productos de la vitrina, en el orden en que pasan
 
 
 @router.get("/yo")
@@ -156,3 +160,16 @@ def cargar_equivalencias(
             FilaConError(fila=e.numero_fila, motivo=e.motivo) for e in resumen.errores
         ],
     )
+
+
+# PUT (y no POST): "reemplaza esto entero por lo que te mando". Mandar dos veces
+# la misma lista deja todo igual; POST suele usarse para crear algo nuevo.
+@router.put("/vitrina", status_code=204)
+def guardar_vitrina(
+    seleccion: SeleccionVitrina, email: Admin, conexion: Conexion
+) -> None:
+    """Reemplaza la vitrina por estos productos, en este orden (máx. 50)."""
+    try:
+        vitrina.guardar_vitrina(conexion, seleccion.ids)
+    except vitrina.VitrinaInvalida as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error

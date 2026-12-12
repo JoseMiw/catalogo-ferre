@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import abrir_pool, cerrar_pool
-from app.routers import admin, busqueda, catalogo
+from app.routers import admin, busqueda, catalogo, vitrina
 from app.services.embeddings import precargar_modelo
 
 # En local lee el .env (DATABASE_URL). En Render las variables ya existen y no
@@ -54,12 +54,13 @@ app = FastAPI(title="CatalogoFerre API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=leer_origenes_cors(),
-    allow_methods=["GET", "POST"],  # POST: subir fotos desde /admin
+    allow_methods=["GET", "POST", "PUT"],  # POST/PUT: cambios desde /admin
     allow_headers=["Authorization"],  # para mandar el token del admin
 )
 app.include_router(busqueda.router)
 app.include_router(catalogo.router)
 app.include_router(admin.router)
+app.include_router(vitrina.router)
 
 
 @app.get("/salud")
