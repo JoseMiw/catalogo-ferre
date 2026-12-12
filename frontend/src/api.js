@@ -30,3 +30,18 @@ export function listarGrupos() {
 export function listarMarcas(grupoId = '') {
   return pedir('/marcas', { grupo_id: grupoId })
 }
+
+// GET a una ruta protegida: manda el token del admin en el encabezado
+// "Authorization: Bearer <token>". Si la API responde con error, el Error lleva
+// el código (401, 403...) en .estado para que la página decida qué mostrar.
+export async function pedirComoAdmin(ruta, token) {
+  const respuesta = await fetch(`${API_URL}${ruta}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!respuesta.ok) {
+    const error = new Error(`La API respondió ${respuesta.status}`)
+    error.estado = respuesta.status
+    throw error
+  }
+  return respuesta.json()
+}
