@@ -45,3 +45,30 @@ export async function pedirComoAdmin(ruta, token) {
   }
   return respuesta.json()
 }
+
+// Sube la foto de un producto (solo el admin). FormData es el formato que usan
+// los formularios para mandar archivos; el navegador arma solo el encabezado
+// Content-Type, por eso no se escribe aquí.
+// Devuelve { imagen_url, imagen_miniatura_url }. Si falla, el Error lleva el
+// mensaje de la API ("La foto pesa más de 10 MB.", etc.) para mostrarlo tal cual.
+export async function subirImagen(productoId, archivo, token) {
+  const formulario = new FormData()
+  formulario.append('archivo', archivo) // "archivo": el nombre que espera la API
+  let respuesta
+  try {
+    respuesta = await fetch(`${API_URL}/admin/productos/${productoId}/imagen`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formulario,
+    })
+  } catch {
+    throw new Error('No se pudo conectar con la API.')
+  }
+  if (!respuesta.ok) {
+    // .catch: si la respuesta no trae JSON, seguir con un objeto vacío.
+    const datos = await respuesta.json().catch(() => ({}))
+    const detalle = typeof datos.detail === 'string' ? datos.detail : null
+    throw new Error(detalle ?? `La API respondió ${respuesta.status}.`)
+  }
+  return respuesta.json()
+}

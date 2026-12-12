@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { pedirComoAdmin } from '../api.js'
+import PanelImagenes from '../components/PanelImagenes.jsx'
 import { supabase } from '../supabase.js'
 
 // Mensajes para cada respuesta de la API a /admin/yo.
@@ -117,7 +118,7 @@ function Admin() {
     )
   } else {
     contenido = (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         {admin ? (
           <p>
             Hola, <span className="font-semibold">{admin}</span>.
@@ -125,13 +126,10 @@ function Admin() {
         ) : (
           !error && <p className="text-slate-600">Verificando…</p>
         )}
-        <p className="text-sm text-slate-600">
-          Aquí irán la subida de imágenes, la importación y la vitrina.
-        </p>
         <button
           type="button"
           onClick={salir}
-          className="self-start rounded-lg border border-slate-300 px-4 py-2 font-medium"
+          className="rounded-lg border border-slate-300 px-4 py-2 font-medium"
         >
           Cerrar sesión
         </button>
@@ -147,7 +145,8 @@ function Admin() {
           Ir al catálogo
         </Link>
       </header>
-      <main className="mx-auto max-w-md p-4">
+      {/* Con el panel abierto se usa todo el ancho; el login va en una caja angosta. */}
+      <main className={`mx-auto p-4 ${admin ? 'max-w-5xl' : 'max-w-md'}`}>
         <div className="rounded-xl bg-white p-5 shadow-sm">
           {contenido}
           {error && (
@@ -156,6 +155,8 @@ function Admin() {
             </p>
           )}
         </div>
+        {/* El panel solo aparece cuando la API confirmó que es el admin. */}
+        {admin && <PanelImagenes token={token} />}
       </main>
     </div>
   )
