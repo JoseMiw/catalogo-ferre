@@ -3,6 +3,7 @@ fastapi[standard]
 numpy
 onnxruntime
 openpyxl
+pillow
 psycopg[binary,pool]
 pyjwt[crypto]
 python-dotenv
