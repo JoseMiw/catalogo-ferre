@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { pedirComoAdmin } from '../api.js'
 import PanelImagenes from '../components/PanelImagenes.jsx'
+import PanelImportacion from '../components/PanelImportacion.jsx'
 import { supabase } from '../supabase.js'
 
 // Mensajes para cada respuesta de la API a /admin/yo.
@@ -156,7 +157,12 @@ function Admin() {
           )}
         </div>
         {/* El panel solo aparece cuando la API confirmó que es el admin. */}
-        {admin && <PanelImagenes token={token} />}
+        {admin && (
+          <>
+            <PanelImportacion token={token} />
+            <PanelImagenes token={token} />
+          </>
+        )}
       </main>
     </div>
   )

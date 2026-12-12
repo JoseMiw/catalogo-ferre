@@ -82,7 +82,7 @@ def importar(
     conexion: Conexion,
     confirmar: Annotated[bool, Query()] = False,
 ) -> ResumenImportacion:
-    """Importa el export de Taqini (.xlsx o .csv).
+    """Importa el archivo de productos (.xlsx o .csv).
 
     Con confirmar=false (por defecto) solo REVISA: hace todo y lo deshace, para
     mostrar cuántas filas serían nuevas, cuántas se actualizarían y cuáles tienen

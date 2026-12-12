@@ -46,17 +46,17 @@ export async function pedirComoAdmin(ruta, token) {
   return respuesta.json()
 }
 
-// Sube la foto de un producto (solo el admin). FormData es el formato que usan
-// los formularios para mandar archivos; el navegador arma solo el encabezado
-// Content-Type, por eso no se escribe aquí.
-// Devuelve { imagen_url, imagen_miniatura_url }. Si falla, el Error lleva el
-// mensaje de la API ("La foto pesa más de 10 MB.", etc.) para mostrarlo tal cual.
-export async function subirImagen(productoId, archivo, token) {
+// Manda un archivo a una ruta protegida del admin, con FormData (el formato que
+// usan los formularios para enviar archivos; el navegador arma solo el
+// encabezado Content-Type, por eso no se escribe aquí).
+// Si falla, el Error lleva el mensaje de la API ("La foto pesa más de 10 MB.",
+// etc.) para mostrarlo tal cual.
+async function enviarArchivoComoAdmin(ruta, archivo, token) {
   const formulario = new FormData()
   formulario.append('archivo', archivo) // "archivo": el nombre que espera la API
   let respuesta
   try {
-    respuesta = await fetch(`${API_URL}/admin/productos/${productoId}/imagen`, {
+    respuesta = await fetch(`${API_URL}${ruta}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: formulario,
@@ -71,4 +71,15 @@ export async function subirImagen(productoId, archivo, token) {
     throw new Error(detalle ?? `La API respondió ${respuesta.status}.`)
   }
   return respuesta.json()
+}
+
+// Sube la foto de un producto. Devuelve { imagen_url, imagen_miniatura_url }.
+export function subirImagen(productoId, archivo, token) {
+  return enviarArchivoComoAdmin(`/admin/productos/${productoId}/imagen`, archivo, token)
+}
+
+// Importa el export de Taqini. Con confirmar=false solo revisa (no guarda).
+// Devuelve { confirmado, leidas, nuevas, actualizadas, sin_embedding, errores }.
+export function importarProductos(archivo, token, confirmar) {
+  return enviarArchivoComoAdmin(`/admin/importar?confirmar=${confirmar}`, archivo, token)
 }

@@ -65,7 +65,7 @@ def importar_archivo(
     """Lee el archivo, prepara los productos y los guarda (o solo revisa)."""
     extension = Path(nombre).suffix.lower()
     if extension not in EXTENSIONES:
-        raise ArchivoInvalido("Sube el export de Taqini en .xlsx o .csv.")
+        raise ArchivoInvalido("Sube el archivo de productos en .xlsx o .csv.")
     if len(datos) > TAMANO_MAXIMO:
         raise ArchivoInvalido("El archivo pesa más de 5 MB.")
 
