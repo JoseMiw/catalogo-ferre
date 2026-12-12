@@ -65,12 +65,18 @@ async function enviarArchivoComoAdmin(ruta, archivo, token) {
     throw new Error('No se pudo conectar con la API.')
   }
   if (!respuesta.ok) {
-    // .catch: si la respuesta no trae JSON, seguir con un objeto vacío.
-    const datos = await respuesta.json().catch(() => ({}))
-    const detalle = typeof datos.detail === 'string' ? datos.detail : null
-    throw new Error(detalle ?? `La API respondió ${respuesta.status}.`)
+    throw await errorDeLaApi(respuesta)
   }
   return respuesta.json()
+}
+
+// Arma un Error con el mensaje que mandó la API ("detail"), o con el código
+// de estado si la respuesta no trae uno.
+async function errorDeLaApi(respuesta) {
+  // .catch: si la respuesta no trae JSON, seguir con un objeto vacío.
+  const datos = await respuesta.json().catch(() => ({}))
+  const detalle = typeof datos.detail === 'string' ? datos.detail : null
+  return new Error(detalle ?? `La API respondió ${respuesta.status}.`)
 }
 
 // Sube la foto de un producto. Devuelve { imagen_url, imagen_miniatura_url }.
@@ -112,4 +118,31 @@ export async function descargarPlantillaSayge(token) {
   enlace.download = 'plantilla_sayge.xlsx' // nombre del archivo descargado
   enlace.click()
   URL.revokeObjectURL(url) // liberar la memoria
+}
+
+// [{ id, codigo, nombre, imagen_url, grupo, marca }] en el orden de la vitrina.
+// Es pública: la usa también la página /vitrina de la TV.
+export function obtenerVitrina() {
+  return pedir('/vitrina')
+}
+
+// Reemplaza la vitrina por estos productos, en este orden (solo el admin).
+// El cuerpo va en JSON: JSON.stringify convierte { ids: [12, 7] } en texto.
+export async function guardarVitrina(ids, token) {
+  let respuesta
+  try {
+    respuesta = await fetch(`${API_URL}/admin/vitrina`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ids }),
+    })
+  } catch {
+    throw new Error('No se pudo conectar con la API.')
+  }
+  if (!respuesta.ok) {
+    throw await errorDeLaApi(respuesta)
+  }
 }

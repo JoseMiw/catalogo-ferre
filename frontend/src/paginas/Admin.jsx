@@ -4,6 +4,7 @@ import { pedirComoAdmin } from '../api.js'
 import PanelImagenes from '../components/PanelImagenes.jsx'
 import PanelEquivalencias from '../components/PanelEquivalencias.jsx'
 import PanelImportacion from '../components/PanelImportacion.jsx'
+import PanelVitrina from '../components/PanelVitrina.jsx'
 import { supabase } from '../supabase.js'
 
 // Mensajes para cada respuesta de la API a /admin/yo.
@@ -162,6 +163,7 @@ function Admin() {
           <>
             <PanelImportacion token={token} />
             <PanelEquivalencias token={token} />
+            <PanelVitrina token={token} />
             <PanelImagenes token={token} />
           </>
         )}

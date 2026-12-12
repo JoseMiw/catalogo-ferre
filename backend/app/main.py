@@ -55,7 +55,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=leer_origenes_cors(),
     allow_methods=["GET", "POST", "PUT"],  # POST/PUT: cambios desde /admin
-    allow_headers=["Authorization"],  # para mandar el token del admin
+    # Authorization: el token del admin. Content-Type: para mandar JSON (vitrina).
+    allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(busqueda.router)
 app.include_router(catalogo.router)

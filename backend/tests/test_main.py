@@ -38,3 +38,21 @@ def test_leer_origenes_cors_varios(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_leer_origenes_cors_por_defecto(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("CORS_ORIGENES", raising=False)
     assert leer_origenes_cors() == ["http://localhost:5173"]
+
+
+def test_cors_permite_guardar_la_vitrina_con_json() -> None:
+    # Antes de un PUT con JSON, el navegador pregunta (petición OPTIONS,
+    # "preflight") si puede mandar esos encabezados. La API debe decir que sí.
+    respuesta = cliente.options(
+        "/admin/vitrina",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+
+    assert respuesta.status_code == 200
+    permitidos = respuesta.headers["access-control-allow-headers"].lower()
+    assert "content-type" in permitidos and "authorization" in permitidos
+    assert "PUT" in respuesta.headers["access-control-allow-methods"]
