@@ -83,3 +83,33 @@ export function subirImagen(productoId, archivo, token) {
 export function importarProductos(archivo, token, confirmar) {
   return enviarArchivoComoAdmin(`/admin/importar?confirmar=${confirmar}`, archivo, token)
 }
+
+// Carga códigos SAYGE. Con confirmar=false solo revisa.
+// Devuelve { confirmado, nuevas, cambian, sin_cambio, sin_codigo, errores }.
+export function cargarEquivalencias(archivo, token, confirmar) {
+  return enviarArchivoComoAdmin(
+    `/admin/equivalencias?confirmar=${confirmar}`,
+    archivo,
+    token,
+  )
+}
+
+// Descarga la plantilla de equivalencias (un Excel con todos los productos).
+// Un <a href> normal no sirve: la ruta pide el token en un encabezado. Por eso
+// se pide con fetch, se recibe como "blob" (datos binarios) y se descarga
+// creando un enlace temporal que se "clickea" solo.
+export async function descargarPlantillaSayge(token) {
+  const respuesta = await fetch(`${API_URL}/admin/equivalencias/plantilla`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!respuesta.ok) {
+    throw new Error(`No se pudo descargar la plantilla (${respuesta.status}).`)
+  }
+  const datos = await respuesta.blob()
+  const url = URL.createObjectURL(datos) // una dirección temporal para esos datos
+  const enlace = document.createElement('a')
+  enlace.href = url
+  enlace.download = 'plantilla_sayge.xlsx' // nombre del archivo descargado
+  enlace.click()
+  URL.revokeObjectURL(url) // liberar la memoria
+}
