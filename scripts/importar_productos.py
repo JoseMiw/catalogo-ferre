@@ -11,7 +11,6 @@ Lee DATABASE_URL y PALABRAS_PROVEEDOR del archivo .env de la raíz.
 """
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -30,6 +29,7 @@ from app.services.importacion import (  # noqa: E402
     guardar_productos,
     preparar_producto,
 )
+from app.services.importar_archivo import leer_palabras_proveedor  # noqa: E402
 from app.services.lectura import leer_productos  # noqa: E402
 
 
@@ -41,12 +41,6 @@ def leer_argumentos() -> argparse.Namespace:
         "--grupos", type=Path, required=True, help="JSON con las reglas de grupos"
     )
     return parser.parse_args()
-
-
-def leer_palabras_proveedor() -> list[str]:
-    """PALABRAS_PROVEEDOR=KTL,MXR,DSN -> ["KTL", "MXR", "DSN"]."""
-    texto = os.environ.get("PALABRAS_PROVEEDOR", "")
-    return [palabra.strip() for palabra in texto.split(",") if palabra.strip()]
 
 
 def main() -> None:

@@ -60,8 +60,12 @@ def _filas_csv(ruta: Path) -> list[list[str]]:
 
 def _filas_excel(ruta: Path) -> list[tuple[object, ...]]:
     # data_only=True: si una celda tiene fórmula, se lee su resultado.
-    libro = load_workbook(ruta, data_only=True)
-    return list(libro.active.iter_rows(values_only=True))
+    # read_only=True: lee fila por fila sin cargar todo el formato (menos memoria).
+    libro = load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        return list(libro.active.iter_rows(values_only=True))
+    finally:
+        libro.close()  # en modo read_only el archivo queda abierto hasta cerrarlo
 
 
 def _buscar_encabezado(filas: Sequence[Sequence[object]]) -> tuple[int, dict[str, int]]:

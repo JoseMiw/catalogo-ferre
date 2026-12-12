@@ -4,12 +4,12 @@ from typing import Annotated
 
 import httpx
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 
 from app.autenticacion import admin_actual
 from app.db import obtener_conexion
-from app.services import imagenes
+from app.services import imagenes, importar_archivo
 
 # prefix: todas las rutas de este archivo empiezan con /admin.
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -27,6 +27,20 @@ class Yo(BaseModel):
 class ImagenGuardada(BaseModel):
     imagen_url: str  # grande, para el detalle
     imagen_miniatura_url: str  # para las tarjetas
+
+
+class FilaConError(BaseModel):
+    fila: int  # número de fila como se ve en Excel
+    motivo: str
+
+
+class ResumenImportacion(BaseModel):
+    confirmado: bool  # False = solo se revisó; no se guardó nada
+    leidas: int
+    nuevas: int
+    actualizadas: int
+    sin_embedding: int
+    errores: list[FilaConError]
 
 
 @router.get("/yo")
@@ -59,3 +73,35 @@ def subir_imagen(
             status_code=502, detail="No se pudo guardar la foto en Storage."
         ) from error
     return ImagenGuardada(**urls)
+
+
+@router.post("/importar")
+def importar(
+    archivo: UploadFile,
+    email: Admin,
+    conexion: Conexion,
+    confirmar: Annotated[bool, Query()] = False,
+) -> ResumenImportacion:
+    """Importa el export de Taqini (.xlsx o .csv).
+
+    Con confirmar=false (por defecto) solo REVISA: hace todo y lo deshace, para
+    mostrar cuántas filas serían nuevas, cuántas se actualizarían y cuáles tienen
+    error. Con confirmar=true guarda de verdad.
+    """
+    datos = archivo.file.read(importar_archivo.TAMANO_MAXIMO + 1)
+    try:
+        resumen = importar_archivo.importar_archivo(
+            conexion, archivo.filename or "", datos, confirmar
+        )
+    except importar_archivo.ArchivoInvalido as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    return ResumenImportacion(
+        confirmado=resumen.confirmado,
+        leidas=resumen.leidas,
+        nuevas=resumen.nuevas,
+        actualizadas=resumen.actualizadas,
+        sin_embedding=resumen.sin_embedding,
+        errores=[
+            FilaConError(fila=e.numero_fila, motivo=e.motivo) for e in resumen.errores
+        ],
+    )
