@@ -7,3 +7,18 @@
   --color-primario: #2c5aa0; /* azul: encabezado, botones, foco */
   --color-primario-claro: #dbe6f6; /* fondo suave del foco */
 }
+
+/* Vitrina: cada producto aparece con un fundido suave.
+   --animate-X crea la clase animate-X. */
+@theme {
+  --animate-aparecer: aparecer 0.8s ease-out;
+
+  @keyframes aparecer {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
