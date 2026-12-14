@@ -1,0 +1,15 @@
+// Configuración para publicar la página en Cloudflare Workers (catálogo real).
+// "Wrangler" es la herramienta de Cloudflare que sube la página.
+// No lleva claves ni direcciones: esas van en el panel de Cloudflare.
+// Vercel (la demo) ignora este archivo.
+{
+  "name": "catalogo-real",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // Lo que arma "npm run build".
+    "directory": "./dist",
+    // Cualquier dirección que no sea un archivo (como /admin o /vitrina)
+    // entrega index.html y React decide qué página mostrar.
+    "not_found_handling": "single-page-application"
+  }
+}
