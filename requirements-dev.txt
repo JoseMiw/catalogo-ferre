@@ -4,3 +4,4 @@
 -r backend/requirements.txt
 ruff
 pytest
+rapidfuzz  # compara qué tan parecidos son dos textos (scripts/cruzar_sayge.py)
