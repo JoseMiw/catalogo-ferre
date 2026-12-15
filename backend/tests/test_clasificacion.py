@@ -93,3 +93,19 @@ def test_ningun_producto_de_la_demo_queda_en_otros() -> None:
     for fila in leer_productos(DEMO / "productos_ficticios.csv").filas:
         grupo = asignar_grupo(fila.categoria, fila.articulo, reglas, abreviaturas)
         assert grupo != GRUPO_POR_DEFECTO, fila.articulo
+
+
+def test_gana_la_palabra_mas_larga_aunque_este_en_otro_grupo() -> None:
+    # "llave" y "llave de paso" empiezan en el mismo lugar del nombre.
+    reglas = [
+        ReglaGrupo("Herramientas", set(), ["llave", "llave mixta"]),
+        ReglaGrupo("Grifería", set(), ["paso", "llave de paso"]),
+    ]
+    assert asignar_grupo(None, "LLAVE DE PASO 1/2", reglas) == "Grifería"
+    assert asignar_grupo(None, "LLAVE MIXTA 10 MM", reglas) == "Herramientas"
+
+
+def test_regla_sin_palabras_no_atrapa_todo() -> None:
+    # Un patrón vacío coincidiría con cualquier nombre.
+    reglas = [ReglaGrupo("Cerrajería", {"candado"}, [])]
+    assert asignar_grupo(None, "BALDE 20 LT", reglas) == GRUPO_POR_DEFECTO

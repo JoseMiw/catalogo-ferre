@@ -2,7 +2,7 @@
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.services.normalizacion import (
@@ -48,6 +48,21 @@ class ReglaGrupo:
     nombre: str
     categorias: set[str]  # en minúsculas y sin tildes
     palabras: list[str]  # en minúsculas y sin tildes
+    # Todas las palabras en una sola búsqueda. init=False: no se pasa al crear la
+    # regla, se calcula en __post_init__.
+    patron: re.Pattern[str] | None = field(init=False, default=None)
+
+    def __post_init__(self) -> None:
+        """Se ejecuta sola justo después de crear la regla.
+
+        Preparar ("compilar") un patrón es lento: se hace una vez por grupo y no
+        una vez por palabra en cada producto.
+        """
+        if self.palabras:
+            # Las más largas primero: "llave de paso" se prueba antes que "llave".
+            palabras = sorted(self.palabras, key=len, reverse=True)
+            # "|" significa "o": tubo|codo|union
+            self.patron = re.compile("|".join(map(patron_palabra_completa, palabras)))
 
 
 def cargar_reglas_grupos(ruta: Path) -> list[ReglaGrupo]:
@@ -94,12 +109,12 @@ def asignar_grupo(
     mejor_ubicacion = (len(texto) + 1, 0)
 
     for regla in reglas:
-        for palabra in regla.palabras:
-            coincidencia = re.search(patron_palabra_completa(palabra), texto)
-            if coincidencia:
-                ubicacion = (coincidencia.start(), -len(palabra))
-                if ubicacion < mejor_ubicacion:
-                    mejor_ubicacion = ubicacion
-                    grupo_elegido = regla.nombre
+        # search devuelve la coincidencia que está más a la izquierda.
+        coincidencia = regla.patron.search(texto) if regla.patron else None
+        if coincidencia:
+            ubicacion = (coincidencia.start(), -len(coincidencia.group()))
+            if ubicacion < mejor_ubicacion:
+                mejor_ubicacion = ubicacion
+                grupo_elegido = regla.nombre
 
     return grupo_elegido
