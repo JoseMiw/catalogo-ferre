@@ -76,6 +76,31 @@ def quitar_palabras(texto: str, palabras: list[str]) -> str:
     return " ".join(texto.split())
 
 
+def quitar_proveedor(texto: str, siglas: list[str]) -> str:
+    """Quita las siglas de proveedor, también si vienen pegadas a números.
+
+    "MASILLA 1 KG ABC25" -> "MASILLA 1 KG"   (el número pegado también se va)
+    "CODO 3/4ABC"        -> "CODO 3/4"       (la medida se conserva)
+    "FOCO LEDXYZ"        -> "FOCO LED"
+    """
+    for sigla in siglas:
+        clave = limpiar_basico(sigla)
+        if not clave:
+            continue
+        s = re.escape(clave)
+        # 1. Sigla suelta o con números pegados: ABC, ABC25, 1234ABC.
+        #    (?<!\d[/.,]) evita comerse el 4 de "3/4ABC" o el 5 de "2.5ABC".
+        texto = re.sub(rf"(?<!\w)(?<!\d[/.,])\d*{s}\d*(?!\w)", " ", texto, flags=re.I)
+        # 2. Sigla pegada a una medida: se va la sigla y queda la medida.
+        texto = re.sub(rf"(?<=\d){s}\d*(?!\w)", " ", texto, flags=re.I)
+        # 3. Sigla al final de otra palabra, solo si no tiene vocales: ninguna
+        #    palabra en español termina así. Con vocales no, porque una sigla
+        #    como "ASS" rompería "GLASS".
+        if not re.search("[aeiou]", clave):
+            texto = re.sub(rf"(?<=[^\W\d_]){s}\d*(?!\w)", " ", texto, flags=re.I)
+    return " ".join(texto.split())
+
+
 def _formatear_palabra(palabra: str) -> str:
     """Escribe una palabra (ya en minúsculas) como debe verse."""
     if palabra in SIGLAS_TECNICAS:
@@ -104,8 +129,8 @@ def nombre_para_mostrar(
     palabras_a_quitar: siglas y nombres de proveedor (vienen del .env).
     """
     # 1. Proveedor y código propio fuera (antes de cambiar mayúsculas).
-    quitar = [*(palabras_a_quitar or []), codigo]
-    texto = quitar_palabras(articulo, quitar)
+    texto = quitar_proveedor(articulo, palabras_a_quitar or [])
+    texto = quitar_palabras(texto, [codigo])
 
     # 2. Pulgadas con una sola forma: 3/4'' -> 3/4"  y  1-1/2 -> 1 1/2.
     texto = PATRON_PULGADA.sub(r'\1"', texto)

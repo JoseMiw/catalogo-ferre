@@ -16,7 +16,7 @@ from app.services.clasificacion import (
     detectar_marca,
 )
 from app.services.lectura import FilaProducto
-from app.services.nombres import nombre_para_mostrar, quitar_palabras
+from app.services.nombres import nombre_para_mostrar, quitar_proveedor
 from app.services.normalizacion import normalizar_texto
 
 
@@ -57,7 +57,7 @@ def preparar_producto(
 ) -> ProductoPreparado:
     """Aplica en orden: proveedor fuera, marca, grupo, nombre y texto de búsqueda."""
     # 1. El proveedor sale primero, para que no llegue a ninguna columna.
-    articulo = quitar_palabras(fila.articulo, reglas.palabras_proveedor)
+    articulo = quitar_proveedor(fila.articulo, reglas.palabras_proveedor)
 
     # 2. Marca y grupo. Para el grupo valen abreviaturas y sinónimos
     #    ("EMPALME" se reconoce como "union").
