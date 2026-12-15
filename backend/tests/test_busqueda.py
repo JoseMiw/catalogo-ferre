@@ -128,6 +128,22 @@ def test_hibrido_mezcla_tipeo_con_semantica() -> None:
     assert ordenar_hibrido(texto, de_semantica(3, 4), False)[0] == 3
 
 
+def test_hibrido_el_uso_va_delante_y_sin_repetidos() -> None:
+    # "para destapar el desagüe": la tabla uso trae 10 y 11; la semántica, 4 y 11.
+    orden = ordenar_hibrido([], de_semantica(4, 11), False, de_semantica(10, 11))
+    assert orden == [10, 11, 4]
+
+
+def test_hibrido_si_nombra_un_producto_el_uso_no_entra() -> None:
+    texto = [de_texto(1, todas_palabras=True)]
+    assert ordenar_hibrido(texto, [], True, de_semantica(10)) == [1]
+
+
+def test_hibrido_codigo_exacto_le_gana_al_uso() -> None:
+    texto = [de_texto(7, es_codigo=True)]
+    assert ordenar_hibrido(texto, [], True, de_semantica(10)) == [7]
+
+
 def test_hibrido_sin_resultados() -> None:
     assert ordenar_hibrido([], [], False) == []
 

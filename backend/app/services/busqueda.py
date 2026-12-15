@@ -4,9 +4,12 @@
   Decidido con los experimentos del paso 5.2.
 - Semántica: embeddings (significado), para descripciones como
   "para proteger las manos".
-- Híbrida: mezcla las dos con Reciprocal Rank Fusion (RRF).
+- Por uso: la tabla uso dice qué buscar cuando describen para qué sirve
+  ("destapar" -> desatorador).
+- Híbrida: decide cuál usar y mezcla con Reciprocal Rank Fusion (RRF).
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -37,6 +40,10 @@ UMBRAL_SEMANTICO = 0.45
 
 # Cuántos resultados se piden a cada búsqueda antes de mezclarlas.
 CANDIDATOS = 30
+
+# Si un uso lleva a varias cosas ("pintar" -> brocha, rodillo), cuántos productos
+# de cada una salen antes de pasar a la siguiente.
+MAXIMO_POR_COSA = 8
 
 # Constante estándar de RRF: evita que el puesto 1 pese demasiado.
 K_RRF = 60
@@ -110,6 +117,65 @@ where p.activo
   and (%(grupo_id)s::bigint is null or p.grupo_id = %(grupo_id)s::bigint)
   and (%(marca_id)s::bigint is null or p.marca_id = %(marca_id)s::bigint)
 order by p.embedding <=> %(vector)s::extensions.vector, p.id
+limit %(limite)s
+"""
+
+# Cuando la consulta describe un uso de la tabla uso ("para destapar el desagüe").
+SQL_POR_USO = """
+with coinciden as (
+    select buscar, prioridad,
+           -- rank() = 1 para la frase con más palabras: "pintar pared" le gana
+           -- a "pintar". Si empatan, entran las dos.
+           rank() over (
+               order by cardinality(string_to_array(palabras, ' ')) desc
+           ) as puesto
+    from uso
+    where to_tsvector('spanish', %(texto)s::text)
+          @@ plainto_tsquery('spanish', palabras)
+),
+cosas as (
+    select buscar, min(prioridad) as prioridad
+    from coinciden
+    where puesto = 1
+    group by buscar
+),
+encontrados as (
+    select p.id, c.prioridad,
+           -- Numera los productos de cada cosa. Primero los que la nombran antes:
+           -- "Rodillo 9..." y no "Bandeja para rodillo".
+           row_number() over (
+               partition by c.buscar
+               order by
+                   nullif(
+                       strpos(p.texto_normalizado, split_part(c.buscar, ' ', 1)), 0
+                   ) nulls last,
+                   p.id
+           ) as numero
+    from cosas c
+    join producto p
+      on to_tsvector('spanish', p.texto_normalizado)
+         @@ plainto_tsquery('spanish', c.buscar)
+    where p.activo
+      and (%(grupo_id)s::bigint is null or p.grupo_id = %(grupo_id)s::bigint)
+      and (%(marca_id)s::bigint is null or p.marca_id = %(marca_id)s::bigint)
+)
+select
+    p.id,
+    coalesce(p.codigo_sayge, p.codigo_taqini) as codigo,
+    p.nombre_mostrar as nombre,
+    coalesce(p.imagen_miniatura_url, g.imagen_generica_url) as imagen_url,
+    coalesce(p.imagen_url, g.imagen_generica_url) as imagen_grande_url,
+    g.nombre as grupo,
+    m.nombre as marca
+from encontrados e
+join producto p on p.id = e.id
+join grupo g on g.id = p.grupo_id
+left join marca m on m.id = p.marca_id
+order by
+    e.numero > %(maximo)s,  -- false va antes: los primeros 8 de cada cosa
+    e.prioridad,
+    e.numero,
+    p.id
 limit %(limite)s
 """
 
@@ -206,6 +272,29 @@ def buscar_semantica(
     return ResultadoBusqueda(consulta=consulta, productos=productos)
 
 
+def buscar_por_uso(
+    conexion: psycopg.Connection,
+    texto: str,
+    limite: int,
+    grupo_id: int | None = None,
+    marca_id: int | None = None,
+) -> list[dict[str, Any]]:
+    """Los productos que sirven para lo que describe el texto (ya normalizado).
+
+    Lista vacía si ninguna frase de la tabla uso coincide.
+    """
+    parametros = {
+        "texto": texto,
+        "maximo": MAXIMO_POR_COSA,
+        "limite": limite,
+        "grupo_id": grupo_id,
+        "marca_id": marca_id,
+    }
+    with conexion.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(SQL_POR_USO, parametros)
+        return cursor.fetchall()
+
+
 def fusionar_rrf(listas: list[list[int]], k: int = K_RRF) -> list[int]:
     """Junta varias listas de ids ordenadas con Reciprocal Rank Fusion.
 
@@ -228,11 +317,13 @@ def ordenar_hibrido(
     texto: list[dict[str, Any]],
     semantica: list[dict[str, Any]],
     nombra_producto: bool,
+    por_uso: Sequence[dict[str, Any]] = (),
 ) -> list[int]:
     """Decide el orden final de la búsqueda híbrida (ids de producto).
 
     nombra_producto: si algún producto de todo el catálogo (sin filtros) tiene
     todas las palabras de la consulta.
+    por_uso: los productos que salen de la tabla uso (puede estar vacía).
 
     1. Si la consulta es un código exacto: solo ese producto. Un código no
        tiene "significado", la semántica solo metería ruido.
@@ -241,7 +332,8 @@ def ordenar_hibrido(
        los muy parecidos. La semántica no entra: con un filtro ("tubo 3/4" en
        Cerrajería) traería lo "menos malo" del grupo (candados).
     3. Si no (descripciones y errores de tipeo): RRF entre la semántica y los
-       del texto muy parecidos ("para proteger las manos", "candao forte").
+       del texto muy parecidos ("candao forte"). Si la consulta describe un uso
+       conocido ("para proteger las manos"), sus productos van delante.
     """
     por_codigo = [p["id"] for p in texto if p["es_codigo"]]
     if por_codigo:
@@ -255,7 +347,9 @@ def ordenar_hibrido(
     ]
     if nombra_producto:
         return exactos + parecidos
-    return fusionar_rrf([exactos + parecidos, [p["id"] for p in semantica]])
+    mezcla = fusionar_rrf([exactos + parecidos, [p["id"] for p in semantica]])
+    # dict.fromkeys quita los repetidos y conserva el orden.
+    return list(dict.fromkeys([p["id"] for p in por_uso] + mezcla))
 
 
 def nombra_producto(conexion: psycopg.Connection, parametros: dict[str, Any]) -> bool:
@@ -271,7 +365,7 @@ def buscar_hibrida(
     grupo_id: int | None = None,
     marca_id: int | None = None,
 ) -> ResultadoBusqueda:
-    """Búsqueda por texto + semántica. El orden lo decide ordenar_hibrido."""
+    """Búsqueda por texto + uso + semántica. El orden lo decide ordenar_hibrido."""
     texto = buscar_productos(conexion, consulta, CANDIDATOS, grupo_id, marca_id)
 
     if any(p["es_codigo"] for p in texto.productos):
@@ -285,17 +379,19 @@ def buscar_hibrida(
             conexion, {"texto": texto.consulta, "codigo": consulta.strip().upper()}
         )
 
-    # Si la consulta nombra un producto, la semántica no se usa: se ahorra
-    # el trabajo del modelo.
-    semantica = (
-        []
-        if nombra
-        else buscar_semantica(
+    # Si la consulta nombra un producto, ni el uso ni la semántica hacen falta: se
+    # ahorra el trabajo del modelo.
+    por_uso: list[dict[str, Any]] = []
+    semantica: list[dict[str, Any]] = []
+    if not nombra:
+        por_uso = buscar_por_uso(
+            conexion, texto.consulta, CANDIDATOS, grupo_id, marca_id
+        )
+        semantica = buscar_semantica(
             conexion, consulta, CANDIDATOS, grupo_id, marca_id
         ).productos
-    )
 
-    orden = ordenar_hibrido(texto.productos, semantica, nombra)
-    por_id = {p["id"]: p for p in semantica + texto.productos}
+    orden = ordenar_hibrido(texto.productos, semantica, nombra, por_uso)
+    por_id = {p["id"]: p for p in por_uso + semantica + texto.productos}
     productos = [por_id[ident] for ident in orden[:limite]]
     return ResultadoBusqueda(consulta=texto.consulta, productos=productos)
