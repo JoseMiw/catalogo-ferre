@@ -45,18 +45,24 @@ en una TV de la tienda.
 **Calidad de la búsqueda.** 30 consultas de mostrador en 6 categorías (5 cada una), con el
 producto que debería salir. Acierto = el producto esperado aparece entre los 5 primeros.
 
-| Categoría | Ejemplo | Solo texto | Solo IA | **Híbrida** |
-|---|---|:-:|:-:|:-:|
-| Medidas | `llave de paso tres cuartos` | 5/5 | 1/5 | **5/5** |
-| Sinónimos y abreviaturas | `pegam p/ pvc` | 5/5 | 2/5 | **5/5** |
-| Errores de tipeo | `tuvo pbc desague` | 5/5 | 2/5 | **5/5** |
-| Códigos | `011038` | 5/5 | 0/5 | **5/5** |
-| Marcas | `foco philips 9w` | 5/5 | 3/5 | **5/5** |
-| Descripciones | `para proteger las manos` | 1/5 | 3/5 | **3/5** |
-| **Total** | | 26/30 (87%) | 11/30 (37%) | **28/30 (93%)** |
+| Categoría | Ejemplo | Solo texto | Solo IA | Texto + IA | **Texto + usos + IA** |
+|---|---|:-:|:-:|:-:|:-:|
+| Medidas | `llave de paso tres cuartos` | 5/5 | 1/5 | 5/5 | **5/5** |
+| Sinónimos y abreviaturas | `pegam p/ pvc` | 5/5 | 2/5 | 5/5 | **5/5** |
+| Errores de tipeo | `tuvo pbc desague` | 5/5 | 2/5 | 5/5 | **5/5** |
+| Códigos | `011038` | 5/5 | 0/5 | 5/5 | **5/5** |
+| Marcas | `foco philips 9w` | 5/5 | 3/5 | 5/5 | **5/5** |
+| Descripciones | `para proteger las manos` | 1/5 | 3/5 | 3/5 | **5/5** |
+| **Total** | | 26/30 (87%) | 11/30 (37%) | 28/30 (93%) | **30/30** |
 
 Cada método falla en cosas distintas: el texto no entiende descripciones y la IA no entiende
-medidas ni códigos. Combinados aciertan más que cualquiera por separado. Se reproduce con
+medidas ni códigos. Combinados aciertan más que cualquiera por separado.
+
+El 30/30 hay que leerlo con cuidado: la tabla de usos incluye las mismas descripciones que se
+evalúan, así que muestra que la tabla funciona, no que el sistema entienda cualquier frase. Para
+las descripciones que no están en la tabla, la referencia es la columna "Texto + IA".
+
+La última columna se reproduce con
 `python scripts/evaluar_busqueda.py --modo hibrida` (las consultas están en
 [`scripts/demo/consultas.json`](scripts/demo/consultas.json)).
 
@@ -67,23 +73,26 @@ medidas ni códigos. Combinados aciertan más que cualquiera por separado. Se re
 | Memoria de la API en el pico (con el modelo de IA cargado) | ~360 MB, dentro de los 512 MB del plan gratis |
 | Tiempo de búsqueda en Render | 0.2–0.4 s por texto; ~1 s cuando usa la IA |
 | JavaScript que descarga el catálogo (comprimido) | 87 KB |
-| Tests | 192 (pytest), sin base de datos ni internet |
+| Tests | 241 (pytest), sin base de datos ni internet |
 
 ## Cómo funciona la búsqueda
 
 ```
-"tubo 3/4 pvc"
+lo que escribe o dicta el vendedor
       │
-      ├─► Texto: normaliza medidas, abreviaturas y sinónimos
-      │          + búsqueda de texto completo + parecido de letras (pg_trgm)
+      ▼
+Texto: normaliza medidas, abreviaturas y sinónimos
+       + búsqueda de texto completo + parecido de letras (pg_trgm)
       │
-      ├─► IA: convierte la consulta en un vector de 384 números (embedding)
-      │       y busca los productos con el vector más parecido (pgvector)
+      ├─► ¿es un código, o nombra un producto ("tubo 3/4")?
+      │        └─► se muestran los resultados del texto
       │
-      └─► Combina los dos rankings con Reciprocal Rank Fusion (RRF)
-                 │
-                 ▼
-          tarjetas con foto, código y nombre
+      └─► si no, es una descripción o tiene errores de tipeo:
+               1. Usos: una tabla dice qué sirve para qué ("destapar" → desatorador).
+                  Si la frase coincide, esos productos van primero.
+               2. IA: convierte la consulta en un vector de 384 números (embedding)
+                  y busca los productos con el vector más parecido (pgvector).
+                  Se combina con el texto usando Reciprocal Rank Fusion (RRF).
 ```
 
 Los embeddings de los productos se calculan una sola vez, en local, con
@@ -99,6 +108,12 @@ nada suficientemente parecido (por ejemplo, `asdfgh`), no se muestran resultados
 - **Sin índice vectorial.** Con ~5,000 productos, comparar contra todos tarda milisegundos;
   un índice HNSW agregaría complejidad sin beneficio.
 - **Búsqueda híbrida y no text-to-SQL.** Es predecible, rápida, barata y medible con un test.
+- **Tabla de usos delante de la IA.** El modelo es pequeño y los nombres de ferretería vienen
+  abreviados ("DESATORAD LIQ 1 LT"), así que con descripciones fallaba seguido. Lo frecuente se
+  resuelve con una tabla editable, sin tocar código, y la IA queda para lo que nadie previó.
+- **Cruce de dos sistemas sin código en común.** Un script local empareja los productos por
+  nombre, medidas y código de fábrica. Ante la duda no decide: separa los casos dudosos para que
+  los revise una persona.
 - **Login sin guardar contraseñas.** El login lo hace Supabase Auth; la API solo verifica la
   firma del token (JWT ES256) con la clave pública del proyecto y comprueba que sea el admin.
 - **Importación con revisión previa.** "Revisar" corre todo dentro de una transacción y la
@@ -129,7 +144,7 @@ Navegador ──► Vercel (React) ──► Render (FastAPI + modelo) ──►
 Requisitos: Python 3.14, Node.js 24 y un proyecto gratis de [Supabase](https://supabase.com).
 
 **1. Base de datos.** En el SQL Editor de Supabase, ejecuta en orden los archivos de
-[`db/migrations/`](db/migrations/) (`001_...` a `006_...`).
+[`db/migrations/`](db/migrations/) (`001_...` a `007_...`).
 
 **2. API.**
 
