@@ -22,10 +22,9 @@ def cruzar_uno(nombre: str, *sayge: tuple[str, str]) -> Cruce:
 @pytest.mark.parametrize(
     ("codigo", "esperado", "con_aviso"),
     [
-        ("1234", "01234", False),
-        ("17539", "17539", False),
-        ("1010746", "1010746", False),
-        ("123456", "123456", True),
+        ("13951", "013951", False),
+        ("013951", "013951", False),
+        ("10139621", "010139621", False),
         ("A12", "A12", True),
     ],
 )
@@ -36,9 +35,9 @@ def test_completa_los_ceros(codigo: str, esperado: str, con_aviso: bool) -> None
 
 
 def test_lee_sin_encabezado_y_junta_repetidos() -> None:
-    filas = [(1234.0, "CODO 1/2"), (1234, "CODO  1/2"), (None, None), (99, None)]
+    filas = [(13951.0, "CODO 1/2"), (13951, "CODO  1/2"), (None, None), (99, None)]
     productos, errores = leer_sayge(filas)
-    assert productos == [ProductoSayge("01234", "CODO 1/2")]
+    assert productos == [ProductoSayge("013951", "CODO 1/2")]
     assert [e.numero_fila for e in errores] == [4]
 
 
@@ -105,8 +104,8 @@ def test_un_codigo_sayge_para_dos_productos_es_dudoso() -> None:
     assert [c.estado for c in cruces] == [Estado.DUDOSO, Estado.DUDOSO]
 
 
-def test_codigo_con_largo_raro_es_dudoso() -> None:
-    productos, _ = leer_sayge([("123456", "CODO PVC 1/2")])
+def test_codigo_que_no_es_numero_es_dudoso() -> None:
+    productos, _ = leer_sayge([("A12", "CODO PVC 1/2")])
     cruce = cruzar([("T1", "CODO PVC 1/2")], productos, [])[0]
     assert cruce.estado is Estado.DUDOSO
 
@@ -117,8 +116,8 @@ def test_codigo_con_largo_raro_es_dudoso() -> None:
 @pytest.mark.parametrize(
     ("codigo", "esperado"),
     [
-        ("013999", "13999"),
-        ("13999", "13999"),
+        ("013999", "013999"),
+        ("13999", "013999"),
         ("M4999", None),
         ("113999", None),
         ("0409999046340", None),
@@ -135,33 +134,33 @@ def cruzar_con_codigo(nombre: str, *sayge: tuple[str, str]) -> Cruce:
 
 def test_mismo_codigo_acepta_un_nombre_menos_parecido() -> None:
     nombre, otro = "LLAVE PASO BRONCE 1/2 ACME", "LLAVE DE PASO 1/2 ACME PESADA"
-    assert cruzar_uno(nombre, ("13999", otro)).estado is not Estado.SEGURO
-    assert cruzar_con_codigo(nombre, ("13999", otro)).estado is Estado.SEGURO
+    assert cruzar_uno(nombre, ("013999", otro)).estado is not Estado.SEGURO
+    assert cruzar_con_codigo(nombre, ("013999", otro)).estado is Estado.SEGURO
 
 
 @pytest.mark.parametrize("otro", ["PEGAMENTO AZUL", "CODO PVC AGUA 3/4"])
 def test_mismo_codigo_pero_otro_producto_es_dudoso(otro: str) -> None:
-    cruce = cruzar_con_codigo("CODO PVC AGUA 1/2", ("13999", otro))
+    cruce = cruzar_con_codigo("CODO PVC AGUA 1/2", ("013999", otro))
     assert cruce.estado is Estado.DUDOSO
 
 
 def test_codigo_y_nombre_se_contradicen() -> None:
     cruce = cruzar_con_codigo(
-        "CODO PVC 1/2", ("13999", "PEGAMENTO AZUL"), ("22222", "CODO PVC 1/2")
+        "CODO PVC 1/2", ("013999", "PEGAMENTO AZUL"), ("22222", "CODO PVC 1/2")
     )
     assert cruce.estado is Estado.DUDOSO
-    assert {c.sayge.codigo for c in cruce.candidatos} == {"13999", "22222"}
+    assert {c.sayge.codigo for c in cruce.candidatos} == {"013999", "22222"}
 
 
 def test_el_codigo_desempata_nombres_iguales() -> None:
     cruce = cruzar_con_codigo(
-        "CODO PVC 1/2", ("22222", "CODO PVC 1/2"), ("13999", "CODO PVC 1/2")
+        "CODO PVC 1/2", ("22222", "CODO PVC 1/2"), ("013999", "CODO PVC 1/2")
     )
     assert cruce.estado is Estado.SEGURO
-    assert cruce.candidatos[0].sayge.codigo == "13999"
+    assert cruce.candidatos[0].sayge.codigo == "013999"
 
 
 def test_si_dos_productos_piden_el_codigo_gana_el_que_ya_lo_tiene() -> None:
     taqini = [("M4999", "CODO PVC 1/2"), ("013999", "CODO PVC 1/2")]
-    cruces = cruzar(taqini, [ProductoSayge("13999", "CODO PVC 1/2")], [])
+    cruces = cruzar(taqini, [ProductoSayge("013999", "CODO PVC 1/2")], [])
     assert [c.estado for c in cruces] == [Estado.DUDOSO, Estado.SEGURO]

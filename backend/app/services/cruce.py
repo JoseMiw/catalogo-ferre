@@ -24,17 +24,13 @@ PARECIDO_CON_CODIGO = 60  # basta menos si el código Taqini ya es el de SAYGE
 PARECIDO_ENTRE_PALABRAS = 85  # "cerradura" y "ceradura" son la misma palabra
 MAXIMO_CANDIDATOS = 3  # opciones que se muestran por cada producto dudoso
 
-# Los códigos SAYGE tienen 5 o 7 cifras.
-LARGO_CORTO = 5
-LARGOS_VALIDOS = {5, 7}
-
 # "6x1" -> "6 x 1" y "1kg" -> "1 kg": así se comparan igual pegados o separados.
 PATRON_POR = re.compile(r"(?<=\d)x(?=\d)")
 PATRON_UNIDAD_PEGADA = re.compile(r"(?<![a-z\d])(\d+(?:[./]\d+)*)(?=[a-z])")
 # Un número suelto: 5, 2.5, 3/4 o 1 1/2 (que cuenta como una sola medida).
 PATRON_NUMERO = re.compile(r"(?<![\w./])(?:\d+ \d+/\d+|\d+(?:[./]\d+)*)(?!\w)")
 PATRON_CODIGO_FABRICA = re.compile(r"\d{5,}")
-# Códigos Taqini que son el de SAYGE, con o sin un 0 adelante: 013169 o 13169.
+# Códigos Taqini que son el de SAYGE: 013169 (o 13169, si Excel borró el 0).
 PATRON_CODIGO_COMPARTIDO = re.compile(r"0?(\d{5})")
 
 
@@ -82,25 +78,23 @@ class NombreComparable:
 
 
 def completar_codigo(codigo: str) -> tuple[str, str | None]:
-    """Devuelve los ceros que Excel borró: "1234" -> "01234".
+    """Devuelve el 0 que Excel borró: "13951" -> "013951".
 
-    El segundo valor es un aviso si el largo no es el esperado.
+    Todos los códigos SAYGE empiezan con 0 (comprobado en el sistema). El
+    segundo valor es un aviso si el código no es un número.
     """
     if not codigo.isdecimal():
         return codigo, "el código SAYGE no es un número"
-    codigo = codigo.zfill(LARGO_CORTO)
-    if len(codigo) not in LARGOS_VALIDOS:
-        return codigo, f"el código SAYGE tiene {len(codigo)} cifras"
-    return codigo, None
+    return codigo if codigo.startswith("0") else "0" + codigo, None
 
 
 def codigo_compartido(codigo_taqini: str) -> str | None:
-    """El código SAYGE que lleva dentro el de Taqini: "013169" -> "13169".
+    """El código SAYGE que lleva el de Taqini: "013169" -> "013169".
 
     None si es de otro tipo (M4752 o un código de barras).
     """
     coincidencia = PATRON_CODIGO_COMPARTIDO.fullmatch(codigo_taqini)
-    return coincidencia.group(1) if coincidencia else None
+    return "0" + coincidencia.group(1) if coincidencia else None
 
 
 def leer_sayge(

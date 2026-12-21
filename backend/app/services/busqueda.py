@@ -48,13 +48,17 @@ MAXIMO_POR_COSA = 8
 # Constante estándar de RRF: evita que el puesto 1 pese demasiado.
 K_RRF = 60
 
+# Los códigos se comparan sin los ceros de adelante: "13951" encuentra "013951"
+# (Excel suele borrar ese 0 y el vendedor tampoco siempre lo escribe).
+# ltrim(texto, '0') quita los ceros del inicio.
+
 # %(nombre)s son huecos que psycopg llena con los valores del diccionario.
 # 'spanish' debe coincidir con el índice de la migración 005.
 SQL_BUSCAR = """
 with c as (
     select %(texto)s::text as q,
            plainto_tsquery('spanish', %(texto)s::text) as tsq,
-           %(codigo)s::text as codigo
+           nullif(ltrim(%(codigo)s::text, '0'), '') as codigo
 )
 select
     p.id,
@@ -65,7 +69,8 @@ select
     g.nombre as grupo,
     m.nombre as marca,
     -- coalesce: codigo_sayge suele ser NULL, y NULL no es ni true ni false.
-    (p.codigo_taqini = c.codigo or coalesce(p.codigo_sayge = c.codigo, false))
+    (ltrim(p.codigo_taqini, '0') = c.codigo
+        or coalesce(ltrim(p.codigo_sayge, '0') = c.codigo, false))
         as es_codigo,
     to_tsvector('spanish', p.texto_normalizado) @@ c.tsq as todas_palabras,
     extensions.word_similarity(c.q, p.texto_normalizado) as parecido
@@ -75,8 +80,8 @@ left join marca m on m.id = p.marca_id
 cross join c
 where p.activo
   and (
-        p.codigo_taqini = c.codigo
-     or p.codigo_sayge = c.codigo
+        ltrim(p.codigo_taqini, '0') = c.codigo
+     or ltrim(p.codigo_sayge, '0') = c.codigo
      or to_tsvector('spanish', p.texto_normalizado) @@ c.tsq
      or extensions.word_similarity(c.q, p.texto_normalizado) >= %(umbral)s
   )
@@ -188,8 +193,8 @@ select exists (
     from producto
     where activo
       and (
-            codigo_taqini = %(codigo)s
-         or codigo_sayge = %(codigo)s
+            ltrim(codigo_taqini, '0') = nullif(ltrim(%(codigo)s, '0'), '')
+         or ltrim(codigo_sayge, '0') = nullif(ltrim(%(codigo)s, '0'), '')
          or to_tsvector('spanish', texto_normalizado)
             @@ plainto_tsquery('spanish', %(texto)s::text)
       )
