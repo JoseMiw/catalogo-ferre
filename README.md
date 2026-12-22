@@ -2,192 +2,182 @@
 
 [![CI](https://github.com/JoseMiw/catalogo-ferre/actions/workflows/ci.yml/badge.svg)](https://github.com/JoseMiw/catalogo-ferre/actions/workflows/ci.yml)
 
-Catálogo con **búsqueda inteligente** para el mostrador de una ferretería. El vendedor escribe
-o dicta lo que pide el cliente ("tubo de 3/4", "algo para destapar el desagüe", "candao forte")
-y ve tarjetas con **foto, código y nombre**. Incluye una **vitrina** que pasa productos en bucle
-en una TV de la tienda.
+En el mostrador de una ferretería, el cliente casi nunca pide las cosas como están en el sistema.
+Dice "un tubo de tres cuartos" o "algo para destapar el desagüe", y en el sistema el producto se
+llama "DESATORAD LIQ 1 LT". Encontrarlo depende de que el vendedor se lo sepa de memoria.
 
-**Demo en vivo:** [catálogo](https://catalogo-ferre.vercel.app) ·
-[vitrina para TV](https://catalogo-ferre.vercel.app/vitrina)
+Hice este catálogo para eso: el vendedor escribe o dicta lo que pide el cliente y ve el producto
+con su foto y su código. También tiene una vitrina que pasa productos en una TV de la tienda.
 
-> La API corre en el plan gratis de Render, que se duerme tras 15 minutos sin uso:
-> **la primera búsqueda puede tardar hasta un minuto**. Las siguientes, menos de un segundo.
->
-> Todos los productos de este repositorio son **ficticios** (~200, generados por un script).
+Hoy lo usa una ferretería en Lima con unos 3000 productos. Este repositorio es la versión pública,
+con 200 productos inventados.
+
+Demo: [catálogo](https://catalogo-ferre.vercel.app) · [vitrina](https://catalogo-ferre.vercel.app/vitrina)
+
+> La API está en el plan gratis de Render y se duerme después de 15 minutos sin uso, así que la
+> primera búsqueda puede tardar hasta un minuto. Después responde en menos de un segundo.
 
 ![Búsqueda por medida y por descripción](docs/img/busqueda.gif)
 
-## Qué hace
+## Qué se puede buscar
 
-- **Búsqueda tolerante** a cómo se habla en el mostrador:
-  - medidas: `3/4`, `tres cuartos`, `3/4"` y `¾` son lo mismo;
-  - abreviaturas y sinónimos: `pint latex bco` encuentra "Pintura látex blanco";
-  - errores de tipeo: `martiyo`, `candao`;
-  - códigos, con ceros a la izquierda incluidos;
-  - **descripciones**: "para proteger las manos" encuentra guantes, aunque el nombre no diga "manos".
-- **Búsqueda por voz** desde el celular (Web Speech API).
-- **Filtros** por grupo y marca, y detalle con foto grande y zoom.
-- **Panel de administración** (`/admin`, con login):
-  - importar productos desde Excel o CSV, con **revisión previa** antes de guardar;
-  - subir fotos, que se convierten a WebP en dos tamaños;
-  - cargar códigos de un segundo sistema con una plantilla descargable;
-  - elegir y ordenar los productos de la vitrina.
-- **Vitrina para TV** (`/vitrina`): pantalla completa, un producto cada 8 segundos, se
-  actualiza sola y, si se corta la conexión, sigue con la última lista.
+Lo difícil no era mostrar productos, sino entender cómo se pide en el mostrador. Estas búsquedas
+encuentran lo que deberían:
+
+- `llave de paso tres cuartos`, `3/4`, `3/4"` o `¾`: las medidas se escriben de muchas formas.
+- `pint latex bco`: abreviaturas, como vienen en los nombres del sistema.
+- `martiyo`, `candao forte`: errores de tipeo.
+- `011038` o `11038`: códigos, con o sin el cero adelante.
+- `para proteger las manos`: descripciones. Encuentra guantes aunque el nombre no diga "manos".
+
+También se puede dictar desde el celular, filtrar por grupo y marca, y abrir el detalle con la
+foto grande.
+
+Para el dueño hay un panel con login (`/admin`) donde importa los productos desde el Excel que
+exporta su sistema, sube fotos desde el celular, carga los códigos de un segundo sistema y elige
+qué pasa en la vitrina. Antes de importar, el panel muestra qué va a cambiar, sin guardar nada.
 
 <p align="center">
   <img src="docs/img/vitrina.png" alt="Vitrina en la TV" width="49%">
   <img src="docs/img/admin.png" alt="Panel de administración" width="49%">
 </p>
 
-## Métricas
-
-**Calidad de la búsqueda.** 30 consultas de mostrador en 6 categorías (5 cada una), con el
-producto que debería salir. Acierto = el producto esperado aparece entre los 5 primeros.
-
-| Categoría | Ejemplo | Solo texto | Solo IA | Texto + IA | **Texto + usos + IA** |
-|---|---|:-:|:-:|:-:|:-:|
-| Medidas | `llave de paso tres cuartos` | 5/5 | 1/5 | 5/5 | **5/5** |
-| Sinónimos y abreviaturas | `pegam p/ pvc` | 5/5 | 2/5 | 5/5 | **5/5** |
-| Errores de tipeo | `tuvo pbc desague` | 5/5 | 2/5 | 5/5 | **5/5** |
-| Códigos | `011038` | 5/5 | 0/5 | 5/5 | **5/5** |
-| Marcas | `foco philips 9w` | 5/5 | 3/5 | 5/5 | **5/5** |
-| Descripciones | `para proteger las manos` | 1/5 | 3/5 | 3/5 | **5/5** |
-| **Total** | | 26/30 (87%) | 11/30 (37%) | 28/30 (93%) | **30/30** |
-
-Cada método falla en cosas distintas: el texto no entiende descripciones y la IA no entiende
-medidas ni códigos. Combinados aciertan más que cualquiera por separado.
-
-El 30/30 hay que leerlo con cuidado: la tabla de usos incluye las mismas descripciones que se
-evalúan, así que muestra que la tabla funciona, no que el sistema entienda cualquier frase. Para
-las descripciones que no están en la tabla, la referencia es la columna "Texto + IA".
-
-La última columna se reproduce con
-`python scripts/evaluar_busqueda.py --modo hibrida` (las consultas están en
-[`scripts/demo/consultas.json`](scripts/demo/consultas.json)).
-
-**Recursos.**
-
-| Qué | Valor |
-|---|---|
-| Memoria de la API en el pico (con el modelo de IA cargado) | ~360 MB, dentro de los 512 MB del plan gratis |
-| Tiempo de búsqueda en Render | 0.2–0.4 s por texto; ~1 s cuando usa la IA |
-| JavaScript que descarga el catálogo (comprimido) | 87 KB |
-| Tests | 241 (pytest), sin base de datos ni internet |
-
 ## Cómo funciona la búsqueda
+
+Al principio pensé que con embeddings bastaba, pero el modelo no entendía medidas ni códigos.
+La búsqueda por texto sí, aunque no servía para descripciones. Terminé combinando las dos, más
+una tabla de usos:
 
 ```
 lo que escribe o dicta el vendedor
       │
       ▼
-Texto: normaliza medidas, abreviaturas y sinónimos
-       + búsqueda de texto completo + parecido de letras (pg_trgm)
+normalizo medidas, abreviaturas y sinónimos
       │
-      ├─► ¿es un código, o nombra un producto ("tubo 3/4")?
-      │        └─► se muestran los resultados del texto
+      ├─► ¿es un código o nombra un producto ("tubo 3/4")?
+      │        └─► búsqueda de texto (texto completo + pg_trgm)
       │
-      └─► si no, es una descripción o tiene errores de tipeo:
-               1. Usos: una tabla dice qué sirve para qué ("destapar" → desatorador).
-                  Si la frase coincide, esos productos van primero.
-               2. IA: convierte la consulta en un vector de 384 números (embedding)
-                  y busca los productos con el vector más parecido (pgvector).
-                  Se combina con el texto usando Reciprocal Rank Fusion (RRF).
+      └─► si no, es una descripción:
+               1. tabla de usos: "destapar" → desatorador. Si coincide, van primero.
+               2. embeddings: la consulta se convierte en un vector de 384 números
+                  y se compara con los productos (pgvector).
+               3. texto y embeddings se mezclan con Reciprocal Rank Fusion.
 ```
 
-Los embeddings de los productos se calculan una sola vez, en local, con
-`scripts/generar_embeddings.py`. La API solo vectoriza la consulta. Si la IA no encuentra
-nada suficientemente parecido (por ejemplo, `asdfgh`), no se muestran resultados de relleno.
+Los embeddings de los productos los calculo una vez, en mi PC, con
+`scripts/generar_embeddings.py`. La API solo calcula el de la consulta.
 
-## Decisiones técnicas
+## Resultados
 
-- **Modelo de IA cuantizado, sin PyTorch ni fastembed.** La primera versión de la API usaba
-  ~680 MB y Render la apagaba por falta de memoria. Corrí el modelo directamente con
-  `onnxruntime` y el tokenizador `sentencepiece`, y usé la versión cuantizada a 8 bits.
-  La memoria bajó a ~360 MB y la búsqueda siguió en 28/30.
-- **Sin índice vectorial.** Con ~5,000 productos, comparar contra todos tarda milisegundos;
-  un índice HNSW agregaría complejidad sin beneficio.
-- **Búsqueda híbrida y no text-to-SQL.** Es predecible, rápida, barata y medible con un test.
-- **Tabla de usos delante de la IA.** El modelo es pequeño y los nombres de ferretería vienen
-  abreviados ("DESATORAD LIQ 1 LT"), así que con descripciones fallaba seguido. Lo frecuente se
-  resuelve con una tabla editable, sin tocar código, y la IA queda para lo que nadie previó.
-- **Cruce de dos sistemas sin código en común.** Un script local empareja los productos por
-  nombre, medidas y código de fábrica. Ante la duda no decide: separa los casos dudosos para que
-  los revise una persona.
-- **Login sin guardar contraseñas.** El login lo hace Supabase Auth; la API solo verifica la
-  firma del token (JWT ES256) con la clave pública del proyecto y comprueba que sea el admin.
-- **Importación con revisión previa.** "Revisar" corre todo dentro de una transacción y la
-  deshace, así que muestra exactamente qué cambiaría sin guardar nada.
-- **Code splitting.** El panel admin y la librería de login se descargan solo al entrar a
-  `/admin`: el catálogo pasó de 506 KB a 272 KB.
-- **Datos sensibles fuera por diseño.** El importador descarta precios, costos, stock y
-  proveedores al leer: nunca llegan a la base.
+Armé 30 consultas como las de un mostrador, 5 por categoría, cada una con el producto que debería
+salir. Cuento un acierto si ese producto aparece entre los 5 primeros.
+
+| Categoría | Ejemplo | Solo texto | Solo IA | Texto + IA | Texto + usos + IA |
+|---|---|:-:|:-:|:-:|:-:|
+| Medidas | `llave de paso tres cuartos` | 5/5 | 1/5 | 5/5 | 5/5 |
+| Sinónimos y abreviaturas | `pegam p/ pvc` | 5/5 | 2/5 | 5/5 | 5/5 |
+| Errores de tipeo | `tuvo pbc desague` | 5/5 | 2/5 | 5/5 | 5/5 |
+| Códigos | `011038` | 5/5 | 0/5 | 5/5 | 5/5 |
+| Marcas | `foco philips 9w` | 5/5 | 3/5 | 5/5 | 5/5 |
+| Descripciones | `para proteger las manos` | 1/5 | 3/5 | 3/5 | 5/5 |
+| Total | | 26/30 | 11/30 | 28/30 | 30/30 |
+
+Ojo con el 30/30: las descripciones de la prueba también están en la tabla de usos, así que era
+de esperar. Para una descripción que nadie anotó, lo realista es la columna "Texto + IA".
+
+Se reproduce con `python scripts/evaluar_busqueda.py --modo hibrida`
+(consultas en [`scripts/demo/consultas.json`](scripts/demo/consultas.json)).
+
+En Render, una búsqueda tarda entre 0.2 y 0.4 s si es por texto, y cerca de 1 s si usa la IA.
+La API ocupa unos 360 MB de los 512 MB del plan gratis.
+
+## Problemas que tuve que resolver
+
+**La API se caía por falta de memoria.** La primera versión usaba unos 680 MB con PyTorch y
+Render la apagaba. Quité PyTorch, corrí el modelo directo con `onnxruntime` y `sentencepiece`, y
+usé la versión cuantizada a 8 bits. Bajó a 360 MB y la búsqueda siguió acertando lo mismo.
+
+**Las descripciones fallaban seguido.** El modelo es pequeño y los nombres vienen muy abreviados.
+En vez de buscar un modelo más grande, que no cabía, agregué la tabla de usos. Es editable desde
+la base de datos, sin tocar código, y la IA queda para lo que no está ahí.
+
+**Dos sistemas sin un código en común.** La tienda usa dos programas y cada uno tiene sus
+códigos. Escribí un script que cruza los productos por nombre, medidas y número de fábrica. Lo
+que no es seguro no lo decide: lo separa para revisarlo a mano.
+
+**No guardar lo que no se debe.** El Excel del negocio trae precios, costos, stock y proveedores.
+El importador descarta esas columnas al leer, así que nunca llegan a la base.
+
+Otras decisiones más chicas:
+
+- No usé índice vectorial (HNSW). Con unos miles de productos, comparar con todos tarda
+  milisegundos.
+- No usé text-to-SQL. La búsqueda híbrida es más predecible y se puede medir.
+- El login lo hace Supabase Auth. La API solo verifica el token (JWT) y no guarda contraseñas.
+- El panel y la librería de login se cargan solo al entrar a `/admin`. Así el catálogo descarga
+  272 KB en vez de 506 KB.
+
+## Lo que no funciona tan bien
+
+- Una descripción que no está en la tabla de usos puede traer resultados raros. "Algo para
+  enroscar", por ejemplo, no trae nada útil.
+- El modelo de IA es el que cabe en 512 MB. Con más memoria probaría uno más grande.
+- La primera búsqueda después de un rato sin uso tarda, por el plan gratis de Render.
+- Las fotos se suben una por una.
 
 ## Stack
 
 | Parte | Tecnología |
 |---|---|
-| Frontend | React 19, Vite, Tailwind CSS 4, React Router → Vercel |
+| Frontend | React 19, Vite, Tailwind CSS 4 → Vercel |
 | API | Python 3.14, FastAPI, psycopg 3 → Render |
 | Base de datos | PostgreSQL en Supabase, con `pgvector` y `pg_trgm` |
-| IA | `paraphrase-multilingual-MiniLM-L12-v2` (ONNX, 8 bits) con `onnxruntime` |
-| Imágenes | Pillow (WebP) → Supabase Storage |
-| Login | Supabase Auth + PyJWT |
-| Calidad | pytest, ruff, oxlint, GitHub Actions |
-
-```
-Navegador ──► Vercel (React) ──► Render (FastAPI + modelo) ──► Supabase (PostgreSQL + Storage)
-```
+| IA | `paraphrase-multilingual-MiniLM-L12-v2` (ONNX, 8 bits) |
+| Imágenes | Pillow (WebP en dos tamaños) → Supabase Storage |
+| Calidad | pytest (240 tests), ruff, oxlint, GitHub Actions |
 
 ## Correrlo en local
 
-Requisitos: Python 3.14, Node.js 24 y un proyecto gratis de [Supabase](https://supabase.com).
+Necesitas Python 3.14, Node.js 24 y un proyecto gratis de [Supabase](https://supabase.com).
 
-**1. Base de datos.** En el SQL Editor de Supabase, ejecuta en orden los archivos de
-[`db/migrations/`](db/migrations/) (`001_...` a `007_...`).
+1. En el SQL Editor de Supabase, ejecuta en orden los archivos de
+   [`db/migrations/`](db/migrations/) (`001` a `007`).
 
-**2. API.**
+2. API:
 
-```bash
-python -m venv .venv
-.venv\Scripts\activate            # en Linux/Mac: source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate            # Linux/Mac: source .venv/bin/activate
+   python -m pip install -r requirements-dev.txt
+   cp .env.example .env              # completa los valores
 
-cp .env.example .env              # y completa los valores (lo explica el mismo archivo)
+   python scripts/descargar_modelo.py
+   python scripts/importar_productos.py scripts/demo/productos_ficticios.csv --grupos scripts/demo/grupos.json
+   python scripts/generar_embeddings.py
 
-python scripts/descargar_modelo.py                     # el modelo de IA (~120 MB)
-python scripts/importar_productos.py scripts/demo/productos_ficticios.csv --grupos scripts/demo/grupos.json
-python scripts/generar_embeddings.py
+   fastapi dev backend/app/main.py   # http://127.0.0.1:8000/docs
+   ```
 
-fastapi dev backend/app/main.py   # http://127.0.0.1:8000/docs
-```
+3. Frontend:
 
-**3. Frontend.**
+   ```bash
+   cd frontend
+   npm install
+   cp .env.example .env.local        # completa los valores
+   npm run dev                       # http://localhost:5173
+   ```
 
-```bash
-cd frontend
-npm install
-cp .env.example .env.local        # y completa los valores
-npm run dev                       # http://localhost:5173
-```
-
-**Tests.**
-
-```bash
-pytest          # backend
-ruff check .    # estilo de Python
-cd frontend && npm run lint
-```
+Tests: `pytest` y `ruff check .` en la raíz, y `npm run lint` en `frontend/`.
 
 ## Estructura
 
 ```
 backend/app/       API: routers/ (endpoints) y services/ (lógica)
-backend/tests/     tests con pytest
-frontend/src/      páginas (catálogo, /admin, /vitrina) y componentes
+backend/tests/     tests
+frontend/src/      catálogo, /admin y /vitrina
 scripts/           importación, embeddings, evaluación y datos ficticios
 db/migrations/     SQL numerado
-docs/              requisitos del proyecto
+docs/              requisitos
 ```
 
 Los requisitos completos están en [`docs/requisitos.md`](docs/requisitos.md).
